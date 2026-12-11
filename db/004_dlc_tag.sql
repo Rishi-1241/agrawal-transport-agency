@@ -1,0 +1,1 @@
+-- NOT USED: a society is tagged to a DLC per entry, not permanently. Not part of the migration list; safe to delete.

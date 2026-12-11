@@ -1,0 +1,12 @@
+node_modules
+.next
+.git
+.claude
+.env
+.env.*
+*.xlsx
+*.xls
+tsconfig.tsbuildinfo
+npm-debug.log*
+Dockerfile
+.dockerignore
