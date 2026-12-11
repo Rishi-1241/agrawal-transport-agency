@@ -125,3 +125,48 @@ label{font-weight:600;letter-spacing:.2px;margin-bottom:4px}
 input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select{height:var(--ctl-h);line-height:1.2}
 select{padding-top:0;padding-bottom:0}
 .combo input{height:var(--ctl-h)}
+
+/* ===== Responsive (desktop >900px untouched) ===== */
+img,svg,video{max-width:100%;height:auto}
+.page{max-width:100%}
+@media (max-width:900px){
+ .shell{flex-direction:column}
+ .side{position:sticky;top:0;z-index:40;width:100%;height:auto;padding:6px 0;display:flex;align-items:center;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;box-shadow:0 2px 12px rgba(15,42,74,.25)}
+ .side::-webkit-scrollbar{display:none}
+ .brand{display:none}
+ .side a{flex:0 0 auto;white-space:nowrap;margin:0 3px;padding:8px 12px}
+ .side a:hover,.side a.on{transform:none}
+ .top{height:auto;min-height:50px;padding:8px 12px;gap:8px;flex-wrap:wrap}
+ .top h1{font-size:15px;flex:1 1 100%}
+ .page{padding:14px 12px}
+ .card{padding:12px;border-radius:12px}
+ .stats{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+ .stat b{font-size:18px}
+ .grid,.lab{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+ .row>div,.row>*{min-width:0!important;flex:1 1 140px}
+ [style*="min-width"],[style*="minWidth"]{min-width:0!important}
+ [style*="width: 260px"],[style*="width:260px"]{width:100%!important}
+ .labrow{grid-template-columns:1fr 1fr;}
+ .modal{padding:8px}.modal-body{padding:8px}
+ .bill-wrap{justify-content:flex-start;overflow-x:auto;padding:6px 0;-webkit-overflow-scrolling:touch}
+ .tw{max-width:100%;-webkit-overflow-scrolling:touch}
+ .toast{left:12px;right:12px;bottom:12px;text-align:center}
+ .btn{padding:9px 14px}
+ .seg button{padding:7px 12px}
+}
+@media (max-width:560px){
+ body{font-size:14px}
+ .grid,.lab{grid-template-columns:1fr 1fr;gap:8px}
+ .grid .w2{grid-column:1/-1}
+ .labrow{grid-template-columns:1fr}
+ .stats{grid-template-columns:1fr 1fr}
+ [style*="grid-template-columns"],[style*="gridTemplateColumns"]{grid-template-columns:1fr!important}
+ .row>div,.row>*{flex:1 1 100%}
+ .chips{gap:4px}
+ th,td{padding:6px 8px}
+ input,select,textarea{font-size:16px} /* prevents iOS zoom on focus */
+ .combo ul{max-height:50vh}
+ h2{font-size:16px}
+}
+@media print{.side{display:none!important}}
+form.card[style*="width: 340px"]{max-width:calc(100vw - 24px)}
