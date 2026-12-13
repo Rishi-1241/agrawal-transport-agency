@@ -4,44 +4,48 @@ import { currentCompany, DISPATCH_SELECT, DISPATCH_JOIN } from '@/lib/queries';
 import { buildBuilty, MARKFED_PREFIX, type BuiltyModel } from '@/lib/builty';
 import { num, normKey, cleanName } from '@/lib/normalize';
 import { SALE_TYPES, DEFAULT_FROM, MAX_BAGS } from '@/lib/config';
+import { sectionCodes } from '@/lib/section';
+import { mobileDigits, isMobile10 } from '@/lib/mobile';
 
-// Create (or refresh) the builty of one dispatch. The number is assigned once and never changes.
+// Create (or refresh) the billty of one dispatch. The number is assigned once and never changes.
 // Advance is entered here (not on the truck chit form); it is also written to the truck chit so bill balances stay in step.
 export async function POST(req: Request) {
  try { return await save(req); }
- catch (e: any) { console.error('POST /api/builties', e); return NextResponse.json({ error: e?.message ?? 'Builty save failed' }, { status: 500 }); }
+ catch (e: any) { console.error('POST /api/builties', e); return NextResponse.json({ error: e?.message ?? 'Billty save failed' }, { status: 500 }); }
 }
 async function save(req: Request) {
  const { id: co, cfg } = await currentCompany(); const b = await req.json();
  const [d] = await q(`select ${DISPATCH_SELECT} ${DISPATCH_JOIN} where d.id=$1 and d.company_id=$2`, [b.dispatch_id, co]);
  if (!d) return NextResponse.json({ error: 'Entry not found' }, { status: 404 });
- const m = buildBuilty(cfg, d, '');
+ const m = buildBuilty(cfg, d, '', '', (await sectionCodes(co))[d.section === 'GODOWN' ? 'GODOWN' : 'RACK']);
  const f = b.fields ?? {}; // the edited LR form; anything not sent keeps the value from the truck chit
- const t = (k: 'billTo' | 'billGstin' | 'partyName' | 'motorMalik' | 'doNo' | 'truckNo' | 'productCode' | 'from' | 'to' | 'consignor' | 'shipTo' | 'shipGstin' | 'driverMobile') => { if (typeof f[k] === 'string') m[k] = f[k].trim(); };
- (['billTo', 'billGstin', 'partyName', 'motorMalik', 'doNo', 'truckNo', 'productCode', 'from', 'to', 'consignor', 'shipTo', 'shipGstin', 'driverMobile'] as const).forEach(t);
+ const t = (k: 'billTo' | 'billGstin' | 'partyName' | 'motorMalik' | 'doNo' | 'truckNo' | 'productCode' | 'from' | 'to' | 'consignor' | 'shipTo' | 'shipGstin') => { if (typeof f[k] === 'string') m[k] = f[k].trim(); };
+ (['billTo', 'billGstin', 'partyName', 'motorMalik', 'doNo', 'truckNo', 'productCode', 'from', 'to', 'consignor', 'shipTo', 'shipGstin'] as const).forEach(t);
+  if (typeof f.partyContactNumber === 'string') m.partyContactNumber = mobileDigits(f.partyContactNumber);
+ if (m.partyContactNumber && !isMobile10(m.partyContactNumber)) return NextResponse.json({ error: 'Party mobile number must be exactly 10 digits (or leave it empty)' }, { status: 400 });
  if (typeof f.saleType === 'string' && SALE_TYPES.includes(f.saleType)) m.saleType = f.saleType;
  if (m.saleType === 'PRIVATE') m.partyName = m.shipTo; // PRIVATE has no consignee master: the Ship To is the consignee
  if (typeof f.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(f.date)) m.date = f.date;
  for (const k of ['bags', 'qtyMt'] as const) if (k in f) { const x = num(f[k]); if (k === 'bags' && x != null && x > MAX_BAGS) return NextResponse.json({ error: `Qty cannot exceed ${MAX_BAGS} bags` }, { status: 400 }); if (x != null && x < 0) return NextResponse.json({ error: 'Qty cannot be negative' }, { status: 400 }); m[k] = x; }
  if ('advance' in f) { const a = num(f.advance); if (a != null && a < 0) return NextResponse.json({ error: 'Advance cannot be negative' }, { status: 400 }); m.advance = a; }
  const v = [m.date, m.billTo, m.billGstin || null, m.partyName || null, m.motorMalik || null, m.doNo || null, m.truckNo || null, m.productCode || null,
- m.advance, m.from || null, m.to || null, m.agencyName, m.agencyPhone, m.agencyAddress, m.bags, m.qtyMt, m.consignor || null, m.shipTo || null, m.driverMobile || null, m.shipGstin || null];
+ m.advance, m.from || null, m.to || null, m.agencyName, m.agencyPhone, m.agencyAddress, m.bags, m.qtyMt, m.consignor || null, m.shipTo || null, m.driverMobile || null, m.shipGstin || null, m.partyContactNumber || null];
  if ('advance' in f) await q('update dispatches set advance=$2, updated_at=now() where id=$1', [d.id, m.advance]);
  await syncChit(co, d, m, new Set<string>(Array.isArray(b.changed) ? b.changed : []));
  const [ex] = await q<{ id: number }>('select id from builties where dispatch_id=$1', [d.id]);
  if (ex) {
  await q(`update builties set builty_date=$2, consignor_name=$3, consignor_gstin=$4, party_name=$5, motor_malik=$6, do_no=$7, truck_no=$8, product_code=$9,
- advance=$10, from_place=$11, to_place=$12, agency_name=$13, agency_phone=$14, agency_address=$15, bags=$16, qty_mt=$17, consignor=$18, ship_to=$19, driver_mobile=$20, ship_gstin=$21, updated_at=now() where dispatch_id=$1`, [d.id, ...v]);
+ advance=$10, from_place=$11, to_place=$12, agency_name=$13, agency_phone=$14, agency_address=$15, bags=$16, qty_mt=$17, consignor=$18, ship_to=$19, driver_mobile=$20, ship_gstin=$21, party_contact_number=$22, updated_at=now() where dispatch_id=$1`, [d.id, ...v]);
  return NextResponse.json({ id: ex.id });
  }
  const [r] = await q<{ id: number }>(
- `with n as (insert into builty_counters(company_id,last) values ($1::int,1) on conflict (company_id) do update set last = builty_counters.last + 1 returning last)
- insert into builties(dispatch_id,company_id,builty_no,builty_date,consignor_name,consignor_gstin,party_name,motor_malik,do_no,truck_no,product_code,advance,from_place,to_place,agency_name,agency_phone,agency_address,bags,qty_mt,consignor,ship_to,driver_mobile,ship_gstin)
- select $2::int,$1::int,(select last from n),$3::date,$4::text,$5::text,$6::text,$7::text,$8::text,$9::text,$10::text,$11::numeric,$12::text,$13::text,$14::text,$15::text,$16::text,$17::int,$18::numeric,$19::text,$20::text,$21::text,$22::text returning id`, [co, d.id, ...v]);
+ `with n as (insert into builty_counters(company_id,section,last) values ($1::int,$24::text,1) on conflict (company_id, section) do update set last = builty_counters.last + 1 returning last)
+ insert into builties(dispatch_id,company_id,builty_no,builty_date,consignor_name,consignor_gstin,party_name,motor_malik,do_no,truck_no,product_code,advance,from_place,to_place,agency_name,agency_phone,agency_address,bags,qty_mt,consignor,ship_to,driver_mobile,ship_gstin,party_contact_number,section,rack_id)
+ select $2::int,$1::int,(select last from n),$3::date,$4::text,$5::text,$6::text,$7::text,$8::text,$9::text,$10::text,$11::numeric,$12::text,$13::text,$14::text,$15::text,$16::text,$17::int,$18::numeric,$19::text,$20::text,$21::text,$22::text,$23::text,$24::text,$25::int returning id`, [co, d.id, ...v, d.section === 'GODOWN' ? 'GODOWN' : 'RACK', d.rack_id ?? null]);
  return NextResponse.json({ id: r.id });
 }
 
-// The builty (LR) is the parent of the truck chit: whatever was edited on it is copied to the chit's same columns.
+// The billty (LR) is the parent of the truck chit: whatever was edited on it is copied to the chit's same columns.
 // Only the fields changed in this edit are written, so every other chit column stays as it is.
 // Consignee / Bill To go through Master Data like on the chit form (consignee = party, or DLC for a DLC sale).
 async function syncChit(co: number, d: Record<string, any>, m: BuiltyModel, ch: Set<string>) {

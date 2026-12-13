@@ -70,7 +70,7 @@ label{display:block;font-size:12px;color:var(--mute);margin-bottom:3px}
 .lr-top{display:flex;justify-content:space-between;font-size:11px;color:#444;border-bottom:1px solid #999;padding-bottom:4px}
 .lr-hd{text-align:center;padding:10px 0 8px;border-bottom:2px solid #1f2937}.lr-hd h1{margin:0;font-size:26px;letter-spacing:1.5px;color:var(--brand1)}.lr-hd p{margin:2px 0;font-size:12.5px}
 .lr-title{background:#1f2937;color:#fff;text-align:center;font-weight:700;letter-spacing:3px;padding:6px;margin:0 0 10px}
-.lr-grid{display:grid;border:1px solid #1f2937;margin-bottom:10px}.lr-grid.g3{grid-template-columns:repeat(3,1fr)}.lr-grid.g2{grid-template-columns:repeat(2,1fr)}
+.lr-grid{display:grid;border:1px solid #1f2937;margin-bottom:10px}.lr-grid.g3{grid-template-columns:repeat(3,1fr)}.lr-grid.g4{grid-template-columns:repeat(4,1fr)}.lr-grid.g2{grid-template-columns:repeat(2,1fr)}
 .lr-cell{padding:6px 9px;border:1px solid #1f2937;margin:-.5px;font-size:13px}.lr-cell span{display:block;font-size:10.5px;color:#555;text-transform:uppercase;letter-spacing:.5px}
 .lr-box{border:1px solid #1f2937;margin:-.5px;min-height:62px}.lr-bt{background:#e5e7eb;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:3px 9px;border-bottom:1px solid #1f2937}
 .lr-bv{padding:6px 9px;font-weight:600;font-size:13.5px}.lr-bv small{display:block;font-weight:400;font-size:11.5px;margin-top:2px}
@@ -80,6 +80,8 @@ label{display:block;font-size:12px;color:var(--mute);margin-bottom:3px}
 .lr-bv{word-break:break-word;overflow-wrap:anywhere}
 .lr-terms{border:1px solid #1f2937;margin-top:6px}.lr-terms ol{margin:0;padding:8px 10px 8px 28px;font-size:12.5px;line-height:1.7}
 .lr-sig{margin-top:64px}.lr-sig div{width:36%}
+/* Print: the builty must be exactly one A4 page. The screen .bill min-height (297mm) is larger than the printable area (297mm minus @page margins), so drop it and tighten spacing. */
+@media print{.bill.lr{min-height:0;height:auto;padding:6mm 8mm}.lr-sig{margin-top:40px}.lr-note{margin-top:10px}}
 /* Data entry: one clean line per group */
 .frow{padding:8px 0}
 .frow .fsec-t{margin:0 0 8px;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--brand2)}
@@ -170,3 +172,11 @@ img,svg,video{max-width:100%;height:auto}
 }
 @media print{.side{display:none!important}}
 form.card[style*="width: 340px"]{max-width:calc(100vw - 24px)}
+/* Builty (LR) print = exactly one A4 page. This block sits last so the responsive (max-width:900px) rules
+   cannot re-add page padding, and the shell's 100vh min-height (a full A4 page in print) cannot push the sheet onto page 2. */
+@media print{
+ .shell,.main,.page{min-height:0!important;height:auto!important}
+ .page,.bill-wrap{padding:0!important}
+ .toast,.modal{display:none!important}
+ .bill.lr{min-height:0!important;height:auto!important;max-height:281mm;overflow:hidden;padding:6mm 8mm!important;break-inside:avoid}
+}

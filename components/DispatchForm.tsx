@@ -2,12 +2,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Combo from './Combo';
+import BuiltySheet from './BuiltySheet';
+import type { BuiltyModel } from '@/lib/builty';
 import { cfgOf, DEFAULT_FROM, SALE_LABEL, PARTY_LABEL, PG_DEFAULT_PARTY, MAX_BAGS, retiredProduct, type FieldDef } from '@/lib/config';
 import { applyRules } from '@/lib/calc';
 import { cleanKind, cleanName, normKey, num, toISODate } from '@/lib/normalize';
 
 type Rack = { id: number; label: string; products: string[]; rr_no?: string };
-type Initial = { id?: number; rack_id?: number; values: Record<string, any>; labour: Record<string, { bags: string; wagon: string }> };
+type Initial = { id?: number; rack_id?: number; advance?: string; do_no?: string; has_builty?: boolean; values: Record<string, any>; labour: Record<string, { bags: string; wagon: string }> };
 // dd/mm/yyyy for display; the form keeps ISO (yyyy-mm-dd) in vals.dispatch_date
 const toDMY = (iso: unknown) => { const s = toISODate(iso) ?? ''; return s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : ''; };
 const validISO = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); if (!y || !m || !d) return false; const t = new Date(Date.UTC(y, m - 1, d)); return t.getUTCDate() === d && t.getUTCMonth() === m - 1; };
@@ -17,13 +19,14 @@ type Combos = { dmo: string | null; place: string | null; n: number; distance: a
 const SECTIONS = [
   { id: 'l1', keys: ['chit_no', 'dispatch_date', 'consignor', 'product', 'from_place'] },
   { id: 'l4', keys: ['truck', 'owner', 'driver_name', 'driver_mobile'] }, // vehicle line: right after the date line, before From
-  { id: 'l2', keys: ['sale_type', 'place', 'party', 'dlc', 'dmo', 'bill_gstin', 'ship_to', 'ship_gstin'] },
+  { id: 'l2', keys: ['sale_type', 'place', 'party', 'party_contact_number', 'dlc', 'dmo', 'bill_gstin', 'ship_to', 'ship_gstin'] },
   { id: 'l3', keys: ['bags', 'qty_mt'] },
   { id: 'labour', keys: [] as string[] },
   { id: 'l6', keys: [] as string[] },
 ];
 const sectionOf = (k: string) => (SECTIONS.find(s => s.keys.includes(k)) ?? SECTIONS[SECTIONS.length - 1]).id;
-export default function DispatchForm({ code, racks, initial }: { code: string; racks: Rack[]; initial?: Initial }) {
+export default function DispatchForm({ code, racks, initial, section = 'RACK' }: { code: string; racks: Rack[]; initial?: Initial; section?: 'RACK' | 'GODOWN' }) {
+  const godown = section === 'GODOWN'; // P/G Godown: no truck chit, rack or wagons (labour is entered without wagon); saving creates the billty directly
   const cfg = cfgOf(code); const router = useRouter();
   const today = new Date().toISOString().slice(0, 10);
   const [rackId, setRackId] = useState<number>(initial?.rack_id ?? racks[0]?.id);
@@ -31,12 +34,12 @@ export default function DispatchForm({ code, racks, initial }: { code: string; r
   const [dateTxt, setDateTxt] = useState(() => toDMY(initial?.values.dispatch_date ?? today));
   const dateRef = useRef<HTMLInputElement>(null); // hidden native date picker, opened by the calendar button
  // Truck Chit No. is mandatory: until it is filled, every other field on the form is locked
- const chitMissing = !String(vals.chit_no ?? '').trim();
+ const chitMissing = !godown && !String(vals.chit_no ?? '').trim();
  const chitRef = useRef<HTMLInputElement>(null);
   type LabRow = { name: string; bags: string; wagon: string };
   const [lab, setLab] = useState<LabRow[]>(Object.entries(initial?.labour ?? {}).map(([name, v]) => ({ name, bags: v.bags, wagon: v.wagon })));
   const [masters, setMasters] = useState<Record<string, string[]>>({});
-  const [wagons, setWagons] = useState<{ wagon_no: string; labourer: string | null; bags: number | null; used: number }[]>([]); // wagons of this rack with their allotted labourer (Wagon allotment)
+  const [wagons, setWagons] = useState<{ wagon_no: string; labourer: string | null; bags: number | null; used: number; is_allotted?: boolean }[]>([]); // wagons of this rack with their allotted labourer (Wagon allotment)
   // wagons of the selected rack only; ignore a late response for a rack that is no longer selected.
   // Re-read on focus, so an allotment changed on the Wagon allotment page shows up here straight away.
   useEffect(() => {
@@ -45,10 +48,13 @@ export default function DispatchForm({ code, racks, initial }: { code: string; r
     return () => { live = false; window.removeEventListener('focus', load); };
   }, [rackId]);
   // a labourer's wagon dropdown lists only the wagons allotted to that labourer in Wagon allotment
-  const wagonsFor = (name: string) => { const k = normKey(name); return wagons.filter(w => w.labourer && normKey(w.labourer) === k).map(w => w.wagon_no); };
+  // rake with wagon allotment done → only that labourer's wagons; allotment not done → every wagon of the rake
+  const wagonsFor = (name: string) => { if (!wagons.some(w => w.is_allotted)) return wagons.map(w => w.wagon_no); const k = normKey(name); return wagons.filter(w => w.labourer && normKey(w.labourer) === k).map(w => w.wagon_no); };
+  const [lr, setLr] = useState({ advance: initial?.advance ?? '', doNo: initial?.do_no ?? '' }); // LR-only fields, saved with the billty
   const [combos, setCombos] = useState<Combos>([]);
   const [msg, setMsg] = useState<{ t: string; err?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
+ const [pv, setPv] = useState<BuiltyModel | null>(null); // billty preview built from the (unsaved) form
   const inFlight = useRef(false); // set synchronously on submit, so a double click cannot send two saves
   const first = useRef<HTMLDivElement>(null);
   useEffect(() => { fetch('/api/masters').then(r => r.json()).then(setMasters); }, []);
@@ -181,7 +187,17 @@ export default function DispatchForm({ code, racks, initial }: { code: string; r
   const wagonOver = (x: LabRow, i: number) => { const l = x.wagon ? wagonLeft(x.wagon, i) : null; return l != null && (num(x.bags) ?? 0) > l; };
   const quick = (masters.labourer ?? []).filter(n => !lab.some(x => x.name === n)).slice(0, 8);
 
-  async function save(e: React.SyntheticEvent, genLr = false) {
+  async function preview() {
+ const dIso = toISODate(vals.dispatch_date);
+ if (!godown && chitMissing) return setMsg({ t: 'Please enter Truck Chit No.', err: true });
+ if (!dIso || !validISO(dIso)) return setMsg({ t: 'Enter a valid date as dd/mm/yyyy', err: true });
+ setBusy(true);
+ const r = await fetch('/api/builty-preview', { method: 'POST', body: JSON.stringify({ section, rack_id: godown ? null : rackId, dispatch_id: initial?.id, values: vals }) });
+ setBusy(false);
+ if (!r.ok) return setMsg({ t: 'Preview failed', err: true });
+ setPv((await r.json()).builty);
+ }
+ async function save(e: React.SyntheticEvent, print = false) {
     e.preventDefault(); if (busy || inFlight.current) return; // a second click while saving is ignored (flag set once the checks pass)
     if (chitMissing) return setMsg({ t: 'Please enter Truck Chit No.', err: true });
     const dIso = toISODate(vals.dispatch_date);
@@ -190,28 +206,27 @@ export default function DispatchForm({ code, racks, initial }: { code: string; r
     inFlight.current = true;
     setBusy(true);
 
-    const body = { rack_id: rackId, dispatch_date: vals.dispatch_date, values: vals, labour: Object.values(lab.reduce<Record<string, { name: string; bags: number; wagon_no: string | null }>>((m, x) => { const n = cleanName(x.name); if (n && num(x.bags)) m[n] = { name: n, bags: (m[n]?.bags ?? 0) + num(x.bags)!, wagon_no: x.wagon.trim() || m[n]?.wagon_no || null }; return m; }, {})) };
+    const body = { section, rack_id: godown ? null : rackId, dispatch_date: vals.dispatch_date, values: vals, labour: Object.values(lab.reduce<Record<string, { name: string; bags: number; wagon_no: string | null }>>((m, x) => { const n = cleanName(x.name); if (n && num(x.bags)) m[n] = { name: n, bags: (m[n]?.bags ?? 0) + num(x.bags)!, wagon_no: x.wagon.trim() || m[n]?.wagon_no || null }; return m; }, {})) };
     const r = await fetch(initial?.id ? `/api/dispatches/${initial.id}` : '/api/dispatches', { method: initial?.id ? 'PUT' : 'POST', body: JSON.stringify(body) });
-    setBusy(false); inFlight.current = false;
-    if (!r.ok) { return setMsg({ t: (await r.json()).error ?? 'Save failed', err: true }); }
+    // stay busy (buttons locked, "Opening billty…") until the billty page has loaded, so the form is not shown idle in between
+    if (!r.ok) { setBusy(false); inFlight.current = false; return setMsg({ t: (await r.json()).error ?? 'Save failed', err: true }); }
     const saved = await r.json();
-    if (genLr) return router.push(`/builties/${saved.id}`); // opens the LR form (advance, DO number…) for this chit
-    if (initial?.id) return router.push('/records');
-    setMsg({ t: 'Saved ✓' }); setTimeout(() => setMsg(null), 1800);
-    rateAuto.current = true; setVals({ dispatch_date: vals.dispatch_date, product: vals.product, from_place: vals.from_place, sale_type: '', consignor: vals.consignor || cfg.billHeader.title }); setLab([]); setCombos([]); loaded.current = {};
-    fetch('/api/masters', { cache: 'no-store' }).then(r => r.json()).then(setMasters);
-    chitRef.current?.focus();
+    // Save / Update always creates (or refreshes) the billty from this form, with its LR-only fields
+    const br = await fetch('/api/builties', { method: 'POST', body: JSON.stringify({ dispatch_id: saved.id, fields: { advance: lr.advance === '' ? null : lr.advance, doNo: lr.doNo }, changed: [] }) });
+    if (!br.ok) { setBusy(false); inFlight.current = false; return setMsg({ t: (await br.json().catch(() => ({}))).error ?? 'Billty save failed (entry was saved)', err: true }); }
+    setMsg({ t: print ? 'Saved ✓ opening print…' : 'Saved ✓ opening billty…' });
+    return router.push(`/builties/${saved.id}${print ? '?print=1' : ''}`); // billty is created: open it (view / print)
   }
   const labourUi = (<div className="frow">
       <h4 className="fsec-t">Labour <span className={!labTotal || labTotal === bags ? 'mute' : 'bad'} style={{ fontWeight: 400, fontSize: 12 }}>
         {labTotal ? `${labTotal} of ${bags} bags assigned` : 'optional · add one or more labourers with their bags'}</span></h4>
       {lab.map((x, i) => (
-        <div key={i} className="labrow">
+        <div key={i} className="labrow" style={godown ? { gridTemplateColumns: 'minmax(160px,260px) 110px auto' } : undefined}>
           <Combo value={x.name} options={masters.labourer ?? []} limit={40} placeholder="Select or type labourer" onChange={v => updLab(i, { name: v })} onBlurValue={v => updLab(i, { name: cleanName(v) })} />
           <input type="number" min="0" placeholder="Bags" value={x.bags} onChange={e => updLab(i, { bags: e.target.value })} />
-          <Combo value={x.wagon} options={wagonsFor(x.name)} limit={60} placeholder={wagonsFor(x.name).length ? 'Wagon no. (select or type)' : 'No wagon allotted (type)'} onChange={v => updLab(i, { wagon: v })} onBlurValue={v => updLab(i, { wagon: v.trim() })} />
+          {!godown && <Combo value={x.wagon} options={wagonsFor(x.name)} limit={60} placeholder={wagonsFor(x.name).length ? 'Wagon no. (select or type)' : 'No wagon allotted (type)'} onChange={v => updLab(i, { wagon: v })} onBlurValue={v => updLab(i, { wagon: v.trim() })} />}
           <button type="button" className="btn red sm" title="Remove" onClick={() => setLab(p => p.filter((_, j) => j !== i))}>✕</button>
-          {wagonOver(x, i) && <span style={{ gridColumn: '1 / -1', color: '#dc2626', fontSize: 12 }}>Only {Math.max(0, wagonLeft(x.wagon, i) ?? 0)} bags left in wagon {x.wagon}</span>}
+          {!godown && wagonOver(x, i) && <span style={{ gridColumn: '1 / -1', color: '#dc2626', fontSize: 12 }}>Only {Math.max(0, wagonLeft(x.wagon, i) ?? 0)} bags left in wagon {x.wagon}</span>}
         </div>))}
       <div className="chips" style={{ alignItems: 'center' }}>
         <button type="button" className="btn ghost sm" onClick={() => addLab()}>+ Add labourer</button>
@@ -219,25 +234,27 @@ export default function DispatchForm({ code, racks, initial }: { code: string; r
         {remaining > 0 && lab.length > 0 && <span className="mute">{remaining} bags left</span>}
       </div>
       </div>);
-  if (!racks.length) return <div className="card">Create a rack first (Rack Management), then add entries to it.</div>;
+  if (!godown && !racks.length) return <div className="card">Create a rack first (Rack Management), then add entries to it.</div>;
+  if (pv) return <>
+    <div className="no-print"><div className="row" style={{ marginBottom: 8, alignItems: 'center' }}>
+      <button type="button" className="btn ghost" onClick={() => setPv(null)}>← Back to edit</button>
+      <button type="button" className="btn" disabled={busy} onClick={e => save(e, true)}>{busy ? 'Saving…' : 'Save & Print'}</button>
+      <span className="mute">Preview of the billty. The billty number is assigned on save.</span>{msg && <span className="bad">{msg.t}</span>}</div>
+      <div style={{ zoom: 0.72 }}><BuiltySheet m={pv} /></div></div>
+    <div className="print-only"><BuiltySheet m={pv} /></div></>;
   return (
-    <form onSubmit={save} className="card" onKeyDown={e => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') e.preventDefault(); }} /* Enter in a field must not save; only the Save button does */>
-      <section className="frow"><div className="grid"><div>
-        <label>{cfg.fields.find(f => f.key === 'chit_no')?.label ?? 'Truck Chit No.'} <span className="bad">*</span></label>
+    <form onSubmit={save}className="card" onKeyDown={e => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') e.preventDefault(); }} /* Enter in a field must not save; only the Save button does */>
+      {!godown && <section className="frow"><div className="grid"><div> <label>{cfg.fields.find(f => f.key === 'chit_no')?.label ?? 'Truck Chit No.'} <span className="bad">*</span></label>
         <input ref={chitRef} type="text" value={vals.chit_no ?? ''} onChange={e => set('chit_no', e.target.value)} placeholder="Enter truck chit no."
           style={chitMissing ? { borderColor: '#dc2626' } : undefined} aria-invalid={chitMissing} />
         {chitMissing && <div style={{ color: '#dc2626', fontSize: 12, marginTop: 4 }}>Please enter this field</div>}
-      </div></div></section>
-      {/* everything below is locked (no typing, no clicks) until the truck chit number is entered */}
+      </div></div></section>} {/* everything below is locked (no typing, no clicks) until the truck chit number is entered */}
       <fieldset disabled={chitMissing} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, pointerEvents: chitMissing ? 'none' : undefined }}>
-      <div className="row" style={{ marginBottom: 12 }}>
-        <div style={{ minWidth: 260 }}><label>Rack</label>
+      {!godown && <div className="row" style={{ marginBottom: 12 }}> <div style={{ minWidth: 260 }}><label>Rack</label>
           <select value={rackId} onChange={e => setRackId(+e.target.value)}>{racks.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}</select></div>
-        <div style={{ minWidth: 200 }}><label>RR No.</label><input value={racks.find(r => r.id === rackId)?.rr_no ?? ''} disabled placeholder="—" /></div>
-      </div>
-      {initial?.id && <p className="mute" style={{ margin: '0 0 10px' }}>LR No. <b>{(initial.values as any).lr_no}</b> (auto-generated){(initial.values as any).invoice_no ? <> · Invoice <b>{(initial.values as any).invoice_no}</b> (from SAP)</> : null}</p>}
+        <div style={{ minWidth: 200 }}><label>RR No.</label><input value={racks.find(r => r.id === rackId)?.rr_no ?? ''} disabled placeholder="—" /></div> </div>} {initial?.id && <p className="mute" style={{ margin: '0 0 10px' }}>LR No. <b>{(initial.values as any).lr_no}</b> (auto-generated){(initial.values as any).invoice_no ? <> · Invoice <b>{(initial.values as any).invoice_no}</b> (from SAP)</> : null}</p>}
       <div ref={first}>
-        {SECTIONS.map(sec => { if (sec.id === 'labour') return <div key="labour">{labourUi}</div>; const fs = cfg.fields.filter(f => f.key !== 'chit_no' && (!f.show || f.show.includes(vals.sale_type || 'SOCIETY')) && sectionOf(f.key) === sec.id); return !fs.length ? null : <section key={sec.id} className="frow"><div className="grid">{fs.map(f => (
+        {SECTIONS.map(sec => { if (sec.id === 'labour') return godown ? null : <div key="labour">{labourUi}</div>; const fs = cfg.fields.filter(f => f.key !== 'chit_no' && (!f.show || f.show.includes(vals.sale_type || 'SOCIETY')) && sectionOf(f.key) === sec.id); return !fs.length ? null : <section key={sec.id} className="frow"><div className="grid">{fs.map(f => (
           <div key={f.key} className={f.size === 2 ? 'w2' : ''}>
             <label>{f.key === 'party' ? PARTY_LABEL[vals.sale_type || 'SOCIETY'] : f.label}{f.computed ? ' (auto)' : ''}</label>
             {f.key === 'product' && rackProds.length === 1 ? (
@@ -258,7 +275,7 @@ export default function DispatchForm({ code, racks, initial }: { code: string; r
                   style={{ position: 'absolute', right: 0, bottom: 0, width: 1, height: 1, opacity: 0, pointerEvents: 'none' }} />
               </div>
             ) : f.key === 'qty_mt' ? (
-<input type="number" step="any" readOnly value={vals[f.key] ?? ''} style={{ background: '#f1f5f9' }} title="Calculated from bags" />
+<input type="text" readOnly value={vals[f.key] == null || vals[f.key] === '' ? '' : (+vals[f.key]).toFixed(3)} style={{ background: '#f1f5f9' }} title="Calculated from bags" />
 ) : f.key === 'bags' ? (
               <input type="number" step="any" min="0" max={MAX_BAGS} value={vals[f.key] ?? ''} onChange={e => setBags(e.target.value)} />
             ) : (
@@ -269,10 +286,15 @@ export default function DispatchForm({ code, racks, initial }: { code: string; r
           </div>
         ))}</div></section>; })}
       </div>
+ <section className="frow"><h4 className="fsec-t">Billty (LR) <span className="mute" style={{ fontWeight: 400, fontSize: 12 }}>optional</span></h4><div className="grid">
+ <div><label>Advance (₹)</label><input type="number" min="0" value={lr.advance} onChange={e => setLr(x => ({ ...x, advance: e.target.value }))} /></div>
+ <div><label>DO Number</label><input type="text" value={lr.doNo} onChange={e => setLr(x => ({ ...x, doNo: e.target.value }))} placeholder="optional" /></div>
+ </div></section>
 </fieldset>
 <div style={{ marginTop: 16 }} className="row">
         <button type="submit" className="btn" disabled={busy || chitMissing}>{initial?.id ? 'Update' : 'Save'}</button>
-        <button type="button" className="btn ghost" disabled={busy || chitMissing} onClick={e => save(e, true)}>{initial?.id ? 'Update & Generate Builty' : 'Save & Generate Builty'}</button>
+        <button type="button" className="btn ghost" disabled={busy || chitMissing} onClick={preview}>Preview Billty</button>
+ <button type="button" className="btn ghost" disabled={busy || chitMissing} onClick={e => save(e, true)}>Print</button>
         {initial?.id && <button type="button" className="btn ghost" onClick={() => router.back()}>Cancel</button>}
       </div>
       {msg && <div className={'toast' + (msg.err ? ' err' : '')}>{msg.t}</div>}

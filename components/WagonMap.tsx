@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { fmtN } from './format';
+import { fmtN, fmtMT } from './format';
 import { allot } from '@/lib/calc';
 type W = { id: number; sl_no: number; wagon_no: string; wagon_type: string; product: string; bags: number; qty_mt: any; delivery_no: string; labourer: string | null };
 
@@ -39,7 +39,7 @@ export default function WagonMap({ rackId, wagons, labourers }: { rackId: number
     <div className="tw"><table><thead><tr><th>Labourer</th><th className="n">Wagons</th><th className="n">Bags (= unloading)</th></tr></thead>
       <tbody>{[...sum].map(([n, s]) => <tr key={n}><td><b>{n}</b></td><td className="n">{s.n}</td><td className="n">{s.bags}</td></tr>)}</tbody></table></div>
     <div className="tw"><table><thead><tr><th>Sl</th><th>Wagon No.</th><th>Type</th><th>Product</th><th className="n">Bags</th><th className="n">MT</th><th>Delivery No.</th><th>Labourer</th></tr></thead>
-      <tbody>{rows.map((w, i) => <tr key={w.id}><td>{w.sl_no}</td><td>{w.wagon_no}</td><td>{w.wagon_type}</td><td>{w.product}</td><td className="n">{w.bags}</td><td className="n">{fmtN(w.qty_mt)}</td><td>{w.delivery_no}</td>
+      <tbody>{rows.map((w, i) => <tr key={w.id}><td>{w.sl_no}</td><td>{w.wagon_no}</td><td>{w.wagon_type}</td><td>{w.product}</td><td className="n">{w.bags}</td><td className="n">{fmtMT(w.qty_mt)}</td><td>{w.delivery_no}</td>
         <td><select value={w.labourer ?? ''} onChange={e => { setSaved(false); setRows(rs => rs.map((y, j) => j === i ? { ...y, labourer: e.target.value || null } : y)); }}>
           <option value="">— none —</option>{labourers.map(n => <option key={n}>{n}</option>)}</select></td></tr>)}</tbody></table></div>
   </>;

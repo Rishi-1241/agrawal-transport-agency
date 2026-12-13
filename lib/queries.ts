@@ -2,6 +2,7 @@ import { q } from './db';
 import { cookies } from 'next/headers';
 import { COMPANY_LIST, cfgOf } from './config';
 import { cleanTruck } from './normalize';
+import type { Section } from './section';
 
 export async function currentCompany() {
   const code = (await cookies()).get('co')?.value ?? COMPANY_LIST[0].code;
@@ -28,7 +29,7 @@ export const DISPATCH_SELECT = `
  ${UNL} as unloading_rate_eff, coalesce(d.contract_rate, dm.rate) as eff_rate, ${CALC.freight} as freight_amt, ${CALC.unloading} as unloading, ${CALC.balance} as balance,
  r.name as rack_name, to_char(r.rack_date,'YYYY-MM-DD') as rack_date, r.seq as rack_seq`;
 export const DISPATCH_JOIN = `
- from dispatches d join racks r on r.id=d.rack_id join companies c on c.id=d.company_id
+ from dispatches d left join racks r on r.id=d.rack_id join companies c on c.id=d.company_id
  left join masters t on t.id=d.truck_id left join masters p on p.id=d.product_id
  left join masters pa on pa.id=d.party_id left join masters dm on dm.id=d.dmo_id left join masters pl on pl.id=d.place_id
  left join masters dl on dl.id=d.dlc_id left join owners ow on ow.id=coalesce(d.owner_id, t.owner_id)`;
@@ -39,10 +40,11 @@ export const rackLabel = (r: { rack_date: string; seq: number; name?: string | n
 export type SP = Record<string, string | undefined>;
 export const PAGE = 50;
 // Shared search for Records and Bills: rack, date range, free text.
-export async function queryDispatches(companyId: number, sp: SP, all = false, builtyOnly = false) {
+export async function queryDispatches(companyId: number, sp: SP, all = false, builtyOnly = false, section?: Section) {
   const w = ['d.company_id=$1']; const p: any[] = [companyId];
   const add = (cond: string, v: any) => { p.push(v); w.push(cond.replace('?', `$${p.length}`)); };
-  if (builtyOnly) w.push('exists (select 1 from builties bt where bt.dispatch_id=d.id)');
+  if (section) add('d.section=?', section);
+ if (builtyOnly) w.push('exists (select 1 from builties bt where bt.dispatch_id=d.id)');
  if (sp.rack) add('d.rack_id=?', +sp.rack);
   if (sp.sale) add('d.sale_type=?', sp.sale);
  if (sp.dlc) add('d.dlc_id=?', +sp.dlc);
@@ -57,7 +59,7 @@ export async function queryDispatches(companyId: number, sp: SP, all = false, bu
   const page = Math.max(1, +(sp.page ?? 1));
   const where = w.join(' and ');
   const [rows, tot] = await Promise.all([
-    q(`select ${DISPATCH_SELECT}, (select id from bills b where b.dispatch_id=d.id) as bill_id, (select builty_no from builties bt where bt.dispatch_id=d.id) as builty_no, (select do_no from builties bt where bt.dispatch_id=d.id) as builty_do ${DISPATCH_JOIN} where ${where}
+    q(`select ${DISPATCH_SELECT}, (select id from bills b where b.dispatch_id=d.id) as bill_id, (select builty_no from builties bt where bt.dispatch_id=d.id) as builty_no, (select id from builties bt where bt.dispatch_id=d.id) as builty_id, (select do_no from builties bt where bt.dispatch_id=d.id) as builty_do ${DISPATCH_JOIN} where ${where}
        order by ${all ? 'd.rack_id, d.dispatch_date, d.row_no nulls last, d.id' : 'd.dispatch_date desc, d.rack_id desc, d.row_no desc nulls last, d.id desc'} ${all ? '' : `limit ${PAGE} offset ${(page - 1) * PAGE}`}`, p),
     q(`select count(*)::int n, coalesce(sum(d.bags),0)::int bags, coalesce(sum(d.qty_mt),0) mt ${DISPATCH_JOIN} where ${where}`, p),
   ]);

@@ -3,7 +3,7 @@ import { cfgOf, NUM_COLS, TEXT_COLS, MASTER_FIELDS, ENTRY_SALE_TYPES, DEFAULT_FR
 import { num, toISODate, cleanName } from './normalize';
 
 export type DispatchInput = {
-  rack_id: number; dispatch_date: string; row_no?: number | null;
+  rack_id?: number | null; section?: 'RACK' | 'GODOWN'; dispatch_date: string; row_no?: number | null;
   values: Record<string, any>;                       // keyed by field key (see config)
   labour?: { name: string; bags: number; wagon_no?: string | null }[];
 };
@@ -15,14 +15,16 @@ export async function saveDispatch(companyId: number, companyCode: string, inp: 
   const res: Resolver = resolve ?? ((k, r) => masterId(companyId, k, r));
   const v = inp.values;
   const row: Record<string, any> = {
-    rack_id: inp.rack_id, company_id: companyId, dispatch_date: toISODate(inp.dispatch_date) ?? inp.dispatch_date,
+    section: inp.section === 'GODOWN' ? 'GODOWN' : 'RACK', rack_id: inp.section === 'GODOWN' ? null : inp.rack_id ?? null, company_id: companyId, dispatch_date: toISODate(inp.dispatch_date) ?? inp.dispatch_date,
     row_no: inp.row_no ?? null,
   };
   for (const [key, kind] of Object.entries(MASTER_FIELDS)) row[`${key}_id`] = await res(kind, v[key]);
   for (const c of NUM_COLS) { if (c === 'advance' && !('advance' in v)) continue; row[c] = num(v[c]); } // advance is set from the builty, not this form
   for (const c of TEXT_COLS) row[c] = String(v[c] ?? '').trim() || null;
  row.sale_type = ENTRY_SALE_TYPES.includes(String(v.sale_type ?? '').toUpperCase()) ? String(v.sale_type).toUpperCase() : null; // blank stays NULL (no default sale type)
- if (!row.chit_no && !row.truck_id) throw new Error('Enter the truck chit no. or the truck before saving'); // never store an empty entry
+ if (row.section === 'GODOWN') row.chit_no = null; // godown: billty only, no truck chit
+ if (row.section === 'RACK' && !row.rack_id) throw new Error('Select a rack');
+ if (!row.chit_no && !row.truck_id) throw new Error(row.section === 'GODOWN' ? 'Enter the vehicle no. before saving' : 'Enter the truck chit no. or the truck before saving'); // never store an empty entry
  if ((num(v.bags) ?? 0) > MAX_BAGS) throw new Error(`Qty cannot exceed ${MAX_BAGS} bags`);
  const picked = row.sale_type; // sale type as chosen on the form (before ALL is resolved)
  let stamp = true; // whether a new party should take the chosen sale type
@@ -53,9 +55,12 @@ export async function saveDispatch(companyId: number, companyCode: string, inp: 
   row.extra = JSON.stringify(extra);
 
   const labour: { l: number; b: number; w: string | null }[] = [];
+ const rackWagons = row.section === 'RACK' ? new Set((await q<{ wagon_no: string }>('select wagon_no from rr_wagons where rack_id=$1', [row.rack_id])).map(x => x.wagon_no)) : null;
   for (const x of inp.labour ?? []) {
     const b = num(x.bags); if (!b) continue;
-    const lid = await res('labourer', x.name); if (lid) labour.push({ l: lid, b: Math.round(b), w: String(x.wagon_no ?? '').trim() || null });
+    const lid = await res('labourer', x.name); const wn = String(x.wagon_no ?? '').trim();
+ if (wn && rackWagons?.size && !rackWagons.has(wn)) throw new Error(`Wagon ${wn} is not on this rake's RR list`);
+ if (lid) labour.push({ l: lid, b: Math.round(b), w: String(x.wagon_no ?? '').trim() || null });
   }
   if (id != null && row.row_no == null) delete row.row_no; // an update that keeps row_no must not send it (an unused $n parameter has no type)
  const cols = Object.keys(row);   // note: lr_no / invoice_no are never written here (auto-number / SAP match)

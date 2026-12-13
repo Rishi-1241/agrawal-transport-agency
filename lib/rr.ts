@@ -70,4 +70,5 @@ export async function syncUnloading(rackId: number) {
     z as (update rack_labour set unloading_bags=0 where rack_id=$1 and labourer_id not in (select labourer_id from s))
     insert into rack_labour(rack_id,labourer_id,unloading_bags) select $1,labourer_id,b from s
     on conflict (rack_id,labourer_id) do update set unloading_bags=excluded.unloading_bags`, [rackId]);
+ await q('update racks set is_allotted = exists (select 1 from rr_wagons where rack_id=$1 and labourer_id is not null) where id=$1', [rackId]);
 }

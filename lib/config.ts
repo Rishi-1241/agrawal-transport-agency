@@ -28,7 +28,7 @@ export type CompanyConfig = {
 export const TERMS = {
  lr_no: 'LR No.', chit_no: 'Truck Chit No.', dispatch_date: 'Date', rr_no: 'RR No.', invoice_no: 'Invoice No. (SAP)',
  truck: 'Vehicle No.', owner: 'Motor Malik (Owner)', driver_name: 'Driver Name', driver_mobile: 'Driver Mobile',
- consignor: 'Consignor', ship_to: 'Ship To (Private)', ship_gstin: 'Ship To GSTIN', sale_type: 'Sale Type', party: 'Party', dmo: 'Bill To (DMO / Dealer)', bill_gstin: 'Bill To GSTIN', dlc: 'DLC', place: 'To (Destination)', from_place: 'From',
+ consignor: 'Consignor', party_contact_number: 'Party Contact No. (optional)', ship_to: 'Ship To (Private)', ship_gstin: 'Ship To GSTIN', sale_type: 'Sale Type', party: 'Party', dmo: 'Bill To (DMO / Dealer)', bill_gstin: 'Bill To GSTIN', dlc: 'DLC', place: 'To (Destination)', from_place: 'From',
  product: 'Product', bags: 'Qty (Bags)', qty_mt: 'Qty (MT)', contract_rate: 'Freight Rate (₹/MT)',
  freight_amt: 'Freight', advance: 'Advance', unloading_rate: 'Unloading (₹/bag)', unloading: 'Unloading', balance: 'Remaining Balance',
  distance: 'Distance (km)', rate: 'Rate', freight: 'Paid Rate', amount: 'Amount', labourer: 'Labourer',
@@ -63,6 +63,7 @@ const top: FieldDef[] = [
  F('sale_type', { type: 'select', options: ENTRY_SALE_TYPES }),
  F('place', { type: 'combo', master: 'place' }),
  F('party', { type: 'combo', master: 'party', size: 2, show: ['SOCIETY', 'PG', 'ALL'] }), // PRIVATE has no party: Bill To + Ship To instead
+ F('party_contact_number', { type: 'text', extra: true }), // optional, 10 digits when filled; pre-fills the billty
  F('dlc', { type: 'combo', master: 'dlc', size: 2, show: ['DLC', 'ALL'] }), // hidden for SOCIETY
  F('ship_to', { type: 'text', size: 2, extra: true, show: ['PRIVATE', 'ALL'] }), // PRIVATE only: typed manually; comes before Bill To
  F('ship_gstin', { type: 'text', extra: true, show: ['PRIVATE', 'ALL'] }), // GSTIN of the Ship To (PRIVATE)

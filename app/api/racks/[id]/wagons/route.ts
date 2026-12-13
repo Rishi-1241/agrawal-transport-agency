@@ -9,7 +9,7 @@ export async function GET(req: Request, { params }: P) {
  const exclude = new URL(req.url).searchParams.get('exclude'); // the entry being edited: its own bags do not count as used
  // each wagon with the labourer it is allotted to (Rack Management → Wagon allotment); null = not allotted yet.
  // bags = the wagon's quantity (RR file); used = bags already entered against it on other entries
- const rows = await q<{ wagon_no: string; labourer: string | null; bags: number | null; used: number }>(`select w.wagon_no, m.name as labourer, w.bags,
+ const rows = await q<{ wagon_no: string; labourer: string | null; bags: number | null; is_allotted: boolean; used: number }>(`select w.wagon_no, m.name as labourer, w.bags, r.is_allotted,
  coalesce((select sum(dl.bags) from dispatch_labour dl join dispatches d on d.id=dl.dispatch_id where d.rack_id=w.rack_id and dl.wagon_no=w.wagon_no and ($3::bigint is null or d.id<>$3::bigint)),0)::int as used
  from rr_wagons w join racks r on r.id=w.rack_id
  left join masters m on m.id=w.labourer_id where w.rack_id=$1 and r.company_id=$2 order by w.sl_no nulls last, w.id`, [rackId, co, exclude ? +exclude : null]);

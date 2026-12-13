@@ -5,10 +5,10 @@ import { SALE_TYPES, SALE_LABEL } from '@/lib/config';
 type Opt = { id: number | string; label: string };
 type Props = {
   sp: Record<string, string | undefined>; action: string;
-  racks?: Opt[]; owners?: Opt[]; dlcs?: Opt[]; sale?: boolean; invoice?: boolean; dateLabel?: string; qLabel?: string; keep?: string[];   // keep: query params preserved as-is (e.g. report tab)
+  racks?: Opt[]; owners?: Opt[]; dlcs?: Opt[]; sale?: boolean; invoice?: boolean; dateLabel?: string; qLabel?: string; keep?: string[]; noDates?: boolean;   // keep: query params preserved as-is (e.g. report tab)
 };
 // Filters apply automatically: text is debounced (200 ms), dropdowns/dates apply immediately.
-export default function LiveFilters({ sp, action, racks, owners, dlcs, sale, invoice, dateLabel = '', qLabel = 'Search party, truck, DMO, place, chit, LR, invoice', keep = [] }: Props) {
+export default function LiveFilters({ sp, action, racks, owners, dlcs, sale, invoice, dateLabel = '', qLabel = 'Search party, truck, DMO, place, chit, LR, invoice', keep = [], noDates }: Props) {
   const r = useRouter(); const [, start] = useTransition();
   const [v, setV] = useState({ rack: sp.rack ?? '', from: sp.from ?? '', to: sp.to ?? '', q: sp.q ?? '', owner: sp.owner ?? '', inv: sp.inv ?? '', sale: sp.sale ?? '', dlc: sp.dlc ?? '' });
   const last = useRef(JSON.stringify(v));
@@ -30,8 +30,8 @@ export default function LiveFilters({ sp, action, racks, owners, dlcs, sale, inv
   return (
     <div className="card row">
       {racks && sel('rack', 'Rack', 'All racks', racks)}
-      <div><label>{dateLabel ? dateLabel + ' from' : 'From'}</label><input type="date" value={v.from} onChange={e => set('from', e.target.value)} /></div>
-      <div><label>{dateLabel ? dateLabel + ' to' : 'To'}</label><input type="date" value={v.to} onChange={e => set('to', e.target.value)} /></div>
+      {!noDates && <div><label>{dateLabel ? dateLabel + ' from' : 'From'}</label><input type="date" value={v.from} onChange={e => set('from', e.target.value)} /></div>}
+      {!noDates && <div><label>{dateLabel ? dateLabel + ' to' : 'To'}</label><input type="date" value={v.to} onChange={e => set('to', e.target.value)} /></div>}
       {owners && sel('owner', 'Owner', 'All owners', [...owners, { id: 'none', label: '(No owner)' }])}
       {sale && <div><label>Sale type</label><select value={v.sale} onChange={e => set('sale', e.target.value)}><option value="">All</option>{SALE_TYPES.map(t => <option key={t} value={t}>{SALE_LABEL[t] ?? t}</option>)}</select></div>}
  {dlcs && sel('dlc', 'DLC', 'All DLCs', dlcs)}

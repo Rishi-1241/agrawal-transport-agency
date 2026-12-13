@@ -63,7 +63,7 @@ update masters p set category = case when (select d.gstin from masters d where d
 update masters set unloading_rate = 4 where kind = 'party' and category = 'SOCIETY' and unloading_rate is null
 -- ;;
 -- Entries: sale type follows the party; no party but a DLC → DLC sale
-update dispatches d set sale_type = p.category from masters p where p.id = d.party_id and p.category in ('SOCIETY', 'PRIVATE') and d.sale_type is not null and d.sale_type is distinct from p.category
+update dispatches d set sale_type = p.category from masters p where p.id = d.party_id and p.category in ('SOCIETY', 'PRIVATE') and d.sale_type is not null and d.sale_type <> 'PG' and d.sale_type is distinct from p.category
 -- ;;
 update dispatches set sale_type = 'DLC' where party_id is null and dlc_id is not null and sale_type is not null and sale_type is distinct from 'DLC'
 -- ;;
@@ -74,5 +74,5 @@ update dispatches d set dmo_id = coalesce((select p.parent_id from masters p whe
 -- Products: every UREA variant prints as the Coromandel name with HSN 31021000
 insert into masters(company_id, kind, name, norm) select c.id, 'product', 'UREA', 'urea' from companies c where c.code = 'CIL' on conflict do nothing
 -- ;;
-update masters m set print_name = 'COROMANDEL UREA/GUREA/PUREA (45 KG)', hsn = '31021000'
+update masters m set print_name = 'COROMANDEL UREA', hsn = '31021000'
  from companies c where c.id = m.company_id and c.code = 'CIL' and m.kind = 'product' and m.norm like '%urea%' and m.hsn is null

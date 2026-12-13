@@ -6,27 +6,28 @@ import { normKey } from '@/lib/normalize';
 import BuiltySheet from './BuiltySheet';
 import Combo from './Combo';
 
-type Editable = 'date' | 'saleType' | 'billTo' | 'billGstin' | 'partyName' | 'motorMalik' | 'doNo' | 'truckNo' | 'productCode' | 'advance' | 'from' | 'to' | 'consignor' | 'shipTo' | 'shipGstin' | 'driverMobile';
-// One place that defines the builty form. Add / reorder a field here and it appears everywhere.
-const FIELDS: Record<string, { label: string; type?: 'text' | 'date' | 'number'; wide?: boolean; ph?: string; priv?: boolean }> = {
+type Editable = 'date' | 'saleType' | 'billTo' | 'billGstin' | 'partyName' | 'motorMalik' | 'doNo' | 'truckNo' | 'productCode' | 'advance' | 'from' | 'to' | 'consignor' | 'shipTo' | 'shipGstin' | 'partyContactNumber';
+// One place that defines the billty form. Add / reorder a field here and it appears everywhere.
+// digits: mobile-style field, keeps digits only (10 digits, checked on save)
+const FIELDS: Record<string, { label: string; type?: 'text' | 'date' | 'number'; wide?: boolean; ph?: string; priv?: boolean; digits?: boolean }> = {
   consignor: { label: 'Consignor', wide: true }, saleType: { label: 'Sale Type' }, partyName: { label: 'Consignee (Party Name)', wide: true },
   billTo: { label: 'Bill To', wide: true }, billGstin: { label: 'Bill To GSTIN' }, shipTo: { label: 'Ship To', wide: true, priv: true }, shipGstin: { label: 'Ship To GSTIN', priv: true },
   productCode: { label: 'Product Code' },
-  truckNo: { label: 'Truck Number' }, driverMobile: { label: 'Driver Mobile' }, motorMalik: { label: 'Motor Malik' }, from: { label: 'From' }, to: { label: 'To' },
+  truckNo: { label: 'Truck Number' }, partyContactNumber: { label: 'Party Mobile No. (optional)', ph: '10 digits', digits: true }, motorMalik: { label: 'Motor Malik' }, from: { label: 'From' }, to: { label: 'To' },
   advance: { label: 'Advance (₹)', type: 'number' }, doNo: { label: 'DO Number (optional)', ph: 'optional' },
 };
 // Lines of the form, top to bottom. 'bags' / 'qtyMt' are the linked quantity inputs.
 const LINES: string[][] = [
   ['consignor', 'saleType', 'partyName', 'shipTo', 'shipGstin', 'billTo', 'billGstin'], ['productCode', 'bags', 'qtyMt'],
-  ['truckNo', 'driverMobile', 'motorMalik', 'from', 'to'], ['advance', 'doNo'],
+  ['truckNo', 'motorMalik', 'from', 'to'], ['partyContactNumber', 'advance', 'doNo'],
 ];
 
 // Fields that offer the same Master Data dropdown as the truck chit form
 const MASTER_OF: Record<string, string> = { billTo: 'dmo_print', productCode: 'product', truckNo: 'truck', to: 'place', motorMalik: 'owner' };
 
-// Builty (LR) data form: auto-filled from the truck chit, every field editable. "Preview" shows the printable builty; nothing is printed or saved until you choose.
+// Billty (LR) data form: auto-filled from the truck chit, every field editable. "Preview" shows the printable billty; nothing is printed or saved until you choose.
 // `printable` also renders a hidden print copy so the browser's Print works on the page.
-export default function BuiltyForm({ m, onChange, printable = false }: { m: BuiltyModel; onChange: (p: Partial<BuiltyModel>) => void; printable?: boolean }) {
+export default function BuiltyForm({ m, onChange, printable = false, actions }: { m: BuiltyModel; onChange: (p: Partial<BuiltyModel>) => void; printable?: boolean; actions?: React.ReactNode }) {
  const [pv, setPv] = useState(false);
  const [masters, setMasters] = useState<Record<string, string[]>>({});
  useEffect(() => { fetch('/api/masters').then(r => r.json()).then(setMasters); }, []);
@@ -53,13 +54,13 @@ export default function BuiltyForm({ m, onChange, printable = false }: { m: Buil
  const ro = (label: string, v: string) => <div><label>{label}</label><input value={v} disabled /></div>;
  return <>
  {pv ? <div className="no-print">
- <div className="row" style={{ marginBottom: 8 }}><button type="button" className="btn ghost" onClick={() => setPv(false)}>← Back to edit</button><span className="mute">Preview of the printable builty</span></div>
+ <div className="row" style={{ marginBottom: 8 }}><button type="button" className="btn ghost" onClick={() => setPv(false)}>← Back to edit</button><span className="mute">Preview of the printable billty</span></div>
  <div style={{ zoom: 0.72 }}><BuiltySheet m={m} /></div>
  </div> : <div className="card no-print">
  <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(220px,1fr))', gap: '12px 16px' }}>
- {ro('Builty (LR) No.', m.builtyNo === 'PREVIEW' ? 'Assigned on save' : m.builtyNo)}
- {ro('Truck Chit No.', m.chitNo || '—')}
- <div><label>Date (default: truck chit date)</label><input type="date" value={m.date} onChange={e => onChange({ date: e.target.value })} /></div>
+ {ro('Billty (LR) No.', m.builtyNo === 'PREVIEW' ? 'Assigned on save' : m.builtyNo)}
+ {m.section !== 'GODOWN' && ro('Truck Chit No.', m.chitNo || '—')}{ro('Code', m.sectionCode || '—')}
+ <div><label>Date {m.section === 'GODOWN' ? '' : '(default: truck chit date)'}</label><input type="date" value={m.date} onChange={e => onChange({ date: e.target.value })} /></div>
  </div>
  {LINES.map((ln, i) => { const vis = ln.filter(k => !(FIELDS[k]?.priv && m.saleType !== 'PRIVATE' && !m.shipTo) && !(k === 'partyName' && m.saleType === 'PRIVATE')); // PRIVATE: the Ship To is the consignee
  return <div key={i} style={{ display: 'grid', gridTemplateColumns: vis.map(k => `minmax(0, ${span(k)}fr)`).join(' '), gap: '8px 16px', marginTop: 14 }}>
@@ -73,11 +74,11 @@ export default function BuiltyForm({ m, onChange, printable = false }: { m: Buil
  : MASTER_OF[k] ? <Combo value={m[k as Editable] as string} options={masters[MASTER_OF[k]] ?? []} onChange={v => onChange({ [k]: v })} />
  : f.type === 'number'
  ? <input type="number" min="0" value={m.advance ?? ''} onChange={e => onChange({ advance: e.target.value === '' ? null : +e.target.value })} />
- : <input type="text" placeholder={f.ph} value={m[k as Editable] as string} onChange={e => onChange({ [k]: e.target.value })} />}
+ : <input type="text" inputMode={f.digits ? 'numeric' : undefined} placeholder={f.ph} value={m[k as Editable] as string} onChange={e => onChange({ [k]: f.digits ? e.target.value.replace(/\D/g, '') : e.target.value })} />}
  </div>;
  })}
  </div>; })}
- <div className="row" style={{ marginTop: 12 }}><button type="button" className="btn ghost" onClick={() => setPv(true)}>Preview builty</button></div>
+ <div className="row" style={{ marginTop: 12 }}><button type="button" className="btn ghost" onClick={() => setPv(true)}>Preview billty</button>{actions}</div>
  </div>}
  {printable && <div className="print-only"><BuiltySheet m={m} /></div>}
  </>;

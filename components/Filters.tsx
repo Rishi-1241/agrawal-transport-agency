@@ -2,8 +2,8 @@ import LiveFilters from './LiveFilters';
 import { rackLabel, PAGE, type SP } from '@/lib/queries';
 import Link from 'next/link';
 // Plain GET form (no JS needed): rack, date range, text search + pager.
-export function Filters({ racks, sp, action, dlcs }: { racks?: any[]; sp: SP; action: string; dlcs?: { id: number; label: string }[] }) {
-  return <LiveFilters racks={racks?.map(r => ({ id: r.id, label: rackLabel(r) }))} sp={sp} action={action} invoice sale dlcs={dlcs} />;
+export function Filters({ racks, sp, action, dlcs, keep }: { racks?: any[]; sp: SP; action: string; dlcs?: { id: number; label: string }[]; keep?: string[] }) {
+  return <LiveFilters racks={racks?.map(r => ({ id: r.id, label: rackLabel(r) }))} sp={sp} action={action} invoice sale dlcs={dlcs} keep={keep} />;
 }
 export function Pager({ sp, page, n, action }: { sp: SP; page: number; n: number; action: string }) {
   const pages = Math.max(1, Math.ceil(n / PAGE));

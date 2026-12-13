@@ -2,7 +2,9 @@ import { NextResponse } from 'next/server';
 import { q } from '@/lib/db';
 import { currentCompany } from '@/lib/queries';
 import { buildBuilty } from '@/lib/builty';
+import { asSection, sectionCodes } from '@/lib/section';
 import { cleanKind, normKey, num, toISODate } from '@/lib/normalize';
+import { mobileDigits } from '@/lib/mobile';
 
 // Read-only: builds the builty from the (unsaved) entry form values so it can be previewed in Data Entry before saving.
 export async function POST(req: Request) {
@@ -18,13 +20,15 @@ export async function POST(req: Request) {
  // already-saved builty (editing an entry): keep its DO number
  const [ex] = b.dispatch_id ? await q('select builty_no, do_no, advance from builties where dispatch_id=$1 and company_id=$2', [b.dispatch_id, co]) : [];
  const [dp] = b.dispatch_id ? await q('select advance from dispatches where id=$1 and company_id=$2', [b.dispatch_id, co]) : []; // advance set earlier (builty or older entry)
+ const section = asSection(b.section);
  const d = {
- dispatch_date: toISODate(v.dispatch_date) ?? v.dispatch_date, sale_type: sale, driver_mobile: String(v.driver_mobile ?? '').trim(), extra: { consignor: String(v.consignor ?? '').trim(), ship_to: String(v.ship_to ?? '').trim(), ship_gstin: String(v.ship_gstin ?? '').trim().toUpperCase() },
+ section, dispatch_date: toISODate(v.dispatch_date) ?? v.dispatch_date, sale_type: sale, driver_mobile: String(v.driver_mobile ?? '').trim(), extra: { consignor: String(v.consignor ?? '').trim(), party_contact_number: mobileDigits(v.party_contact_number), ship_to: String(v.ship_to ?? '').trim(), ship_gstin: String(v.ship_gstin ?? '').trim().toUpperCase() },
  party: sale === 'PRIVATE' ? String(v.ship_to ?? '').trim() : party?.name ?? (sale === 'DLC' ? dlc?.name : null) ?? String(v.party ?? '').trim().toUpperCase(),
  dlc: sale === 'PRIVATE' ? '' : dlc?.name ?? String(v.dlc ?? '').trim().toUpperCase(),
  owner, truck: truck?.name ?? cleanKind('truck', v.truck), product: product?.name ?? String(v.product ?? '').trim().toUpperCase(),
+ product_bill: product?.print_name || product?.name || String(v.product ?? '').trim().toUpperCase(), hsn: product?.hsn ?? '',
  advance: ex?.advance ?? dp?.advance ?? null, chit_no: String(v.chit_no ?? '').trim(), bags: num(v.bags), qty_mt: num(v.qty_mt), rack_date: rack?.rack_date, rack_seq: rack?.seq,
- dmo: dmo?.name ?? String(v.dmo ?? '').trim().toUpperCase(), dmo_print: dmo?.print_name, dmo_gstin: dmo?.gstin, bill_gstin: String(v.bill_gstin ?? '').trim(), party_gstin: party?.gstin ?? dlc?.gstin, from_place: String(v.from_place ?? '').trim().toUpperCase(), place: place?.name ?? String(v.place ?? '').trim().toUpperCase(),
+ dmo: dmo?.name ?? String(v.dmo ?? '').trim().toUpperCase(), dmo_print: dmo?.print_name, dmo_gstin: dmo?.gstin, bill_gstin: String(v.bill_gstin ?? '').trim(), party_gstin: party?.gstin ?? dlc?.gstin, party_phone: party?.contact_phone ?? dlc?.contact_phone, from_place: String(v.from_place ?? '').trim().toUpperCase(), place: place?.name ?? String(v.place ?? '').trim().toUpperCase(),
  };
- return NextResponse.json({ builty: buildBuilty(cfg, d, ex ? String(ex.builty_no) : 'PREVIEW', ex?.do_no ?? '') });
+ return NextResponse.json({ builty: buildBuilty(cfg, d, ex ? String(ex.builty_no) : 'PREVIEW', ex?.do_no ?? '', (await sectionCodes(co))[section]) });
 }

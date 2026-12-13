@@ -9,7 +9,7 @@ import { currentUser } from '@/lib/auth';
 
 export const metadata: Metadata = { title: 'Agrawal Transport Agency' };
 export const dynamic = 'force-dynamic';
-const NAV = [['/', 'Dashboard'], ['/racks', 'Rack Management'], ['/entry', 'Data Entry'], ['/records', 'Truck Chit'], ['/bills', 'Bill Generation'], ['/builties', 'Builty (LR)'], ['/reconcile', 'Invoice Reconciliation'], ['/reports', 'Reports'], ['/settings', 'Master Data']];
+const NAV = [['/', 'Dashboard'], ['/racks', 'Rack Management'], ['/entry', 'Rake Data Entry'], ['/records', 'Truck Chit'], ['/bills', 'Bill Generation'], ['/builties', 'Billty (LR)'], ['/godown', 'P/G Godown Entry'], ['/reconcile', 'Invoice Reconciliation'], ['/reports', 'Reports'], ['/settings', 'Master Data']];
 
 export default async function Root({ children }: { children: React.ReactNode }) {
   const user = await currentUser();

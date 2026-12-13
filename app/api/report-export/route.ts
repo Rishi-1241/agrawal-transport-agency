@@ -8,8 +8,8 @@ export async function GET(req: Request) {
   const rep = await runReport(sp.r ?? 'rack', id, sp);
   const wb = new ExcelJS.Workbook(); const ws = wb.addWorksheet(rep.title);
   ws.addRow(rep.cols.map(c => c.label)).font = { bold: true };
-  const val = (t: string | undefined, v: any) => (v == null || v === '' ? null : t === 'money' || t === 'mt' || t === 'int' ? +v : v);
-  for (const r of rep.rows) ws.addRow(rep.cols.map(c => c.t === 'list' ? (r[c.k] ?? []).map((e: any) => `${e.labourer} ${e.bags} bags (Chit ${e.chit_no ?? '—'}, ${e.dispatch_date})`).join('; ') : val(c.t, r[c.k])));
+  const val = (t: string | undefined, v: any) => (v == null || v === '' ? null : t === 'money' || t === 'mt' || t === 'int' || t === 'pct' ? +v : v);
+  for (const r of rep.rows) ws.addRow(rep.cols.map(c => c.t === 'list' ? (r[c.k] ?? []).map((e: any) => c.fmt?.(e) ?? '').join('; ') : c.indent && typeof r[c.k] === 'string' ? '    '.repeat(r.level ?? 0) + r[c.k] : val(c.t, r[c.k])));
   const tot = totalsOf(rep);
   ws.addRow(rep.cols.map((c, i) => (i === 0 ? 'Total' : c.k in tot ? tot[c.k] : null))).font = { bold: true };
   ws.columns.forEach((c, i) => (c.width = Math.max(12, rep.cols[i].label.length + 3)));

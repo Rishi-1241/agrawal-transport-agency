@@ -12,7 +12,7 @@ type Col = { h: string; k?: string; f?: (r: number, c: Record<string, string>) =
 export async function GET(req: Request) {
   const { id: co, code, cfg } = await currentCompany();
   const sp = Object.fromEntries(new URL(req.url).searchParams) as Record<string, string>;
-  const { rows } = await queryDispatches(co, sp, true);
+  const { rows } = await queryDispatches(co, sp, true, false, 'RACK');
   const ids = rows.map((r: any) => r.id);
   const lab = ids.length ? await q<{ dispatch_id: number; name: string; bags: number }>(
     'select l.dispatch_id, m.name, l.bags from dispatch_labour l join masters m on m.id=l.labourer_id where l.dispatch_id = any($1::bigint[])', [ids]) : [];

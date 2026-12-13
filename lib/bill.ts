@@ -1,6 +1,6 @@
 import { CONTRACTOR, SALE_LABEL, type CompanyConfig } from './config';
 import { fmtDate } from './normalize';
-import { fmtN, fmtMoney } from '../components/format';
+import { fmtN, fmtMT, fmtMoney } from '../components/format';
 
 export type BillModel = {
   title: string; companyGstin: string; billNo: string; saleType: string; date: string; rack: string;
@@ -23,7 +23,7 @@ export function buildBill(cfg: CompanyConfig, d: Record<string, any>, billNo: st
   const rows = cfg.bill.map(f => {
     const raw = v[f.key];
     if (raw == null || raw === '' || (typeof raw === 'string' && !raw.trim())) return null;
-    const val = f.money ? fmtMoney(raw) : /^-?\d+(\.\d+)?$/.test(String(raw)) && !RAW.has(f.key) ? fmtN(raw) : String(raw);
+    const val = f.money ? fmtMoney(raw) : /^-?\d+(\.\d+)?$/.test(String(raw)) && !RAW.has(f.key) ? (f.key === 'qty_mt' ? fmtMT(raw) : fmtN(raw)) : String(raw);
     return [f.label, val];
   }).filter(Boolean) as string[][];
   return {
