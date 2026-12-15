@@ -18,7 +18,7 @@ export default function RecordsTable({ code, rows, mode = 'records', hideRack = 
           {!hideRack && <td>{r.rack_id == null ? <span className="mute">P/G Godown</span> : <Link href={`/racks/${r.rack_id}`}>{fmtDate(r.rack_date)}{r.rack_seq > 1 ? ` #${r.rack_seq}` : ''}</Link>}</td>}
           {cols.map(c => <td key={c.key} className={NUMERIC.has(c.key) ? 'n' : ''}>
             {c.key === 'dispatch_date' ? fmtDate(r.dispatch_date) : c.key === 'qty_mt' ? fmtMT(r[c.key]) : NUMERIC.has(c.key) ? fmtN(r[c.key]) : (c.extra ? r.extra?.[c.key] : r[c.key]) ?? ''}</td>)}
-          {mode === 'records' && <td>{r.builty_no ? <Link href={`/builties/${r.id}`}>{`LR ${r.builty_no}`}</Link> : <Link className="btn sm" href={`/entry/${r.id}`}>Generate LR</Link>}</td>}
+          {mode === 'records' && <td>{r.builty_no ? <Link href={`/builties/${r.id}`}>{`LR ${r.builty_no}`}</Link> : <Link className="btn sm" href={`/builties/${r.id}`}>Generate LR</Link>}</td>}
  <td>{mode === 'bills'
             ? <Link className="btn sm" href={`/bills/${r.id}`}>{r.bill_id ? 'Open bill' : 'Generate bill'}</Link>
             : <RowActions id={r.id} builtyNo={r.builty_no} />}</td>

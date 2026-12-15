@@ -5,19 +5,27 @@ import { cleanKind, normKey, num } from '@/lib/normalize';
 import { dmoLabel, MARKFED_PREFIX } from '@/lib/builty';
 // GET: all suggestion lists for the selected company (filtered client-side → zero typing latency).
 export async function GET() {
-  const { id } = await currentCompany(); await ensureLabourers(id);
-  const rows = await q<{ kind: string; name: string }>(`select kind,name from masters where company_id=$1 order by case when kind='labourer' then ${LABOUR_ORDER} else 0 end, case when kind='dmo' and gstin is not null then 0 else 1 end, use_count desc, name`, [id]);
+  const { id } = await currentCompany(); await ensureLabourers(id); // labourers must exist before they are read below
+  // all seven lookups are independent → run together (one network wait instead of seven)
+  const [rows, catRows, allParties, dmoRows, drivers, owners] = await Promise.all([
+    q<{ kind: string; name: string }>(`select kind,name from masters where company_id=$1 order by case when kind='labourer' then ${LABOUR_ORDER} else 0 end, case when kind='dmo' and gstin is not null then 0 else 1 end, use_count desc, name`, [id]),
+    q<{ name: string; category: string | null }>(`select name, category from masters where company_id=$1 and kind='party' and category is not null order by use_count desc, name`, [id]),
+    // 'ALL' = every party in the DB, including ones with no category yet (so unmapped names are not missed)
+    q<{ name: string }>(`select name from masters where company_id=$1 and kind='party' order by use_count desc, name`, [id]),
+    // DMO as printed on the bill / builty (e.g. MP STATE CO-OP MARKETING FEDERATION (MARKFED) - PANNA); falls back to its short name
+    q<{ name: string; print_name: string | null }>(`select name, print_name from masters where company_id=$1 and kind='dmo' order by case when gstin is not null then 0 else 1 end, use_count desc, name`, [id]),
+    // drivers seen on past entries and trucks (most used first) → Driver Name suggestions
+    q<{ name: string }>(`select name from (select upper(trim(driver_name)) as name, count(*) n from dispatches where company_id=$1 and coalesce(trim(driver_name),'')<>'' group by 1
+ union all select upper(trim(driver_name)), 0 from masters where company_id=$1 and kind='truck' and coalesce(trim(driver_name),'')<>'') x group by name order by sum(n) desc, name`, [id]),
+    q<{ name: string }>('select name from owners order by name'), // Motor Malik suggestions
+  ]);
   const out: Record<string, string[]> = {};
   for (const r of rows) (out[r.kind] ??= []).push(r.name);
-  for (const r of await q<{ name: string; category: string | null }>(`select name, category from masters where company_id=$1 and kind='party' and category is not null order by use_count desc, name`, [id])) (out['party_' + r.category] ??= []).push(r.name); // lists per sale type
-  // 'ALL' = every party in the DB, including ones with no category yet (so unmapped names are not missed)
-  out.party_ALL = (await q<{ name: string }>(`select name from masters where company_id=$1 and kind='party' order by use_count desc, name`, [id])).map(r => r.name);
-  // DMO as printed on the bill / builty (e.g. MP STATE CO-OP MARKETING FEDERATION (MARKFED) - PANNA); falls back to its short name
-  out.dmo_print = (await q<{ name: string; print_name: string | null }>(`select name, print_name from masters where company_id=$1 and kind='dmo' order by case when gstin is not null then 0 else 1 end, use_count desc, name`, [id])).map(r => dmoLabel(r.name, r.print_name));
-  // drivers seen on past entries and trucks (most used first) → Driver Name suggestions
- out.driver = (await q<{ name: string }>(`select name from (select upper(trim(driver_name)) as name, count(*) n from dispatches where company_id=$1 and coalesce(trim(driver_name),'')<>'' group by 1
- union all select upper(trim(driver_name)), 0 from masters where company_id=$1 and kind='truck' and coalesce(trim(driver_name),'')<>'') x group by name order by sum(n) desc, name`, [id])).map(r => r.name);
- out.owner = (await q<{ name: string }>('select name from owners order by name')).map(o => o.name); // Motor Malik suggestions
+  for (const r of catRows) (out['party_' + r.category] ??= []).push(r.name); // lists per sale type
+  out.party_ALL = allParties.map(r => r.name);
+  out.dmo_print = dmoRows.map(r => dmoLabel(r.name, r.print_name));
+  out.driver = drivers.map(r => r.name);
+  out.owner = owners.map(o => o.name);
   return NextResponse.json(out, { headers: { 'Cache-Control': 'no-store' } });
 }
 // POST: add a master entry manually (Master Data page).

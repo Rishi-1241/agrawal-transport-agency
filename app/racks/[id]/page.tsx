@@ -12,13 +12,13 @@ import { stockOf } from '@/lib/calc';
 
 export default async function RackPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<SP> }) {
   const { id } = await params; const query = await searchParams; const sp = { ...query, rack: id }; const { id: co, code, cfg } = await currentCompany();
-  const [r] = await q(`select r.*, to_char(rack_date,'YYYY-MM-DD') as rack_date,
+  // rack header, its products and its dispatch list do not depend on each other → one parallel round-trip
+  const [[r], products0, { rows, page, total }] = await Promise.all([q(`select r.*, to_char(rack_date,'YYYY-MM-DD') as rack_date,
     (select to_char(min(dispatch_date),'YYYY-MM-DD') from dispatches where rack_id=r.id) as out_from,
     (select to_char(max(dispatch_date),'YYYY-MM-DD') from dispatches where rack_id=r.id) as out_to,
-    (select count(*)::int from rr_wagons w where w.rack_id=r.id) as wagons, (select sum(bags)::int from rr_wagons w where w.rack_id=r.id) as wag_bags, (select count(*)::int from rr_wagons w where w.rack_id=r.id and w.labourer_id is null) as unallotted from racks r where r.id=$1 and r.company_id=$2`, [id, co]);
+    (select count(*)::int from rr_wagons w where w.rack_id=r.id) as wagons, (select sum(bags)::int from rr_wagons w where w.rack_id=r.id) as wag_bags, (select count(*)::int from rr_wagons w where w.rack_id=r.id and w.labourer_id is null) as unallotted from racks r where r.id=$1 and r.company_id=$2`, [id, co]), rackProducts([+id]), queryDispatches(co, sp)]);
   if (!r) notFound();
- const products = (await rackProducts([r.id]))[r.id] ?? [];
-  const { rows, page, total } = await queryDispatches(co, sp);
+  const products = products0[r.id] ?? [];
   const st = stockOf(r.wag_bags, r.rr_qty_mt, total.bags, cfg.kgPerBag);
   return <>
     <div><Link href="/racks">← All racks</Link></div>

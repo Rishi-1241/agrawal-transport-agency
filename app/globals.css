@@ -180,3 +180,62 @@ form.card[style*="width: 340px"]{max-width:calc(100vw - 24px)}
  .toast,.modal{display:none!important}
  .bill.lr{min-height:0!important;height:auto!important;max-height:281mm;overflow:hidden;padding:6mm 8mm!important;break-inside:avoid}
 }
+
+/* ===== Builty (LR): A5 LANDSCAPE (210x148mm), Hindi only. Rows size to their content; only the bottom block flexes. Last in file so it overrides the older A4 .lr rules. ===== */
+.bill.l5{width:210mm;height:148mm;min-height:0;box-sizing:border-box;margin:0 auto;padding:3mm 4mm;font-family:"Noto Sans Devanagari","Kohinoor Devanagari","Nirmala UI",Mangal,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:10px;line-height:1.3;color:#000;display:flex;flex-direction:column;gap:0;outline:0;outline-offset:0;border:1.3px solid #000!important;page:lr5;overflow:hidden;background:#fff}
+.l5>*{flex-shrink:0;box-sizing:border-box}
+.l5-top{display:flex;justify-content:space-between;border:1.3px solid #000;border-bottom:0;padding:1px 4px;font-size:9.5px;font-weight:600;line-height:1.3}
+.l5-hd{display:grid;grid-template-columns:24mm 1fr 62mm;border:1.3px solid #000}
+.l5-logo{border-right:1.3px solid #000;display:flex;align-items:center;justify-content:center;padding:1mm}
+.l5-logo div{width:18mm;height:18mm;border:2px solid #000;border-radius:3mm;outline:1.3px solid #000;outline-offset:-4px;display:flex;align-items:center;justify-content:center;font:900 18px/1 Georgia,serif;letter-spacing:-1px;font-style:italic}
+.l5-co{text-align:center;padding:1mm 2mm;display:flex;flex-direction:column;justify-content:center}
+.l5-co h1{margin:0;font:800 19px/1.15 Georgia,"Times New Roman",serif;letter-spacing:.6px;color:#000;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:3px;overflow-wrap:anywhere}
+.l5-co p{margin:0;font-size:9.5px;line-height:1.3}.l5-co .r{font-weight:700;font-size:10.5px}
+.l5-ids{border-left:1.3px solid #000;display:flex;flex-direction:column}
+.l5-lr{border-bottom:1.3px solid #000;text-align:center;padding:1px 3px;background:#eee;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.l5-lr span{display:block;font-size:9.5px;font-weight:700}.l5-lr strong{display:block;font-size:17px;line-height:1.15;font-weight:800;overflow-wrap:anywhere}
+.l5-id{display:grid;grid-template-columns:24mm 1fr;border-top:1.3px solid #000;flex:1}.l5-id:first-of-type{border-top:0}
+.l5-id>span,.l5-r>span,.l5-r>em{font-weight:700;font-size:9.5px;padding:1px 4px;background:#eee;border-right:1.3px solid #000;display:flex;align-items:center;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-style:normal;line-height:1.2}
+.l5-id>b{padding:1px 4px;font-size:10.5px;display:flex;align-items:center;overflow-wrap:anywhere;line-height:1.2}
+.l5-r{display:grid;grid-template-columns:36mm 1fr;border:1.3px solid #000;border-top:0;min-height:5.6mm}
+.l5-r.p{grid-template-columns:36mm 1fr 24mm 1fr}.l5-r.p>em,.l5-r.t>em{border-left:1.3px solid #000}
+.l5-r.p.d{grid-template-columns:36mm 1fr 20mm 1.3fr}
+.l5-r.t{grid-template-columns:36mm 1fr auto 1fr auto 1fr}
+.l5-r.big{min-height:8mm}.l5-r.big>div b{font-size:13px}
+.l5-r>div{padding:1px 5px;display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}.l5-r b{font-size:11px;overflow-wrap:anywhere;line-height:1.2}.l5-r small{font-size:9px;white-space:nowrap;font-weight:600}
+.l5.priv .l5-r{min-height:5mm}.l5.priv .l5-r.big{min-height:7.4mm}
+.l5-prod{width:100%;border-collapse:collapse;margin:0;table-layout:fixed}
+.l5-prod th{background:#eee;border:1.3px solid #000;padding:2px 3px;font-size:9.5px;text-align:center;text-transform:none;letter-spacing:0;color:#000;position:static;line-height:1.2;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.l5-prod td{border:1.3px solid #000!important;padding:2px 3px!important;text-align:center;font-weight:700;font-size:11.5px;line-height:1.25;background:#fff!important;width:auto!important;overflow-wrap:anywhere}
+.l5-terms{border:1.3px solid #000;border-top:0;padding:2px 5px;font-size:9.5px;line-height:1.4}.l5-terms b{display:block;font-size:10px}
+.l5-bot{display:grid;grid-template-columns:1fr 50mm 62mm;border:1.3px solid #000;border-top:0;flex:1 1 0;min-height:30mm}
+.l5-dec{padding:2px 5px;font-size:9.5px;display:flex;flex-direction:column;gap:2px;min-width:0}.l5-dec p{margin:0}.l5-dec .n{font-weight:700}
+.l5-un{font-size:10.5px;font-weight:700;display:flex;align-items:flex-end;gap:4px;margin-top:2px}.l5-un span{flex:1;border-bottom:1.3px solid #000;height:5mm}
+.l5-sp{flex:1 1 0;min-height:8mm}
+.l5-rcv{border-top:1.3px solid #000;text-align:center;font-size:9.5px;font-weight:600;padding-top:1px;margin:0 6mm 1px 0}
+.l5-mid{border-left:1.3px solid #000;border-right:1.3px solid #000;font-size:9.5px;display:flex;flex-direction:column;min-width:0}
+.l5-mid>div:first-child{background:#eee;font-weight:700;text-align:center;border-bottom:1.3px solid #000;padding:1px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.l5-mid>div+div{flex:1;display:flex;align-items:flex-end;padding:0 4px 2px;border-bottom:1.3px dotted #000}.l5-mid>div:last-child{border-bottom:0}
+.l5-mid>.l5-drv{flex:0 0 auto;margin-top:auto;border-top:1.3px solid #000;border-bottom:0;padding:1px 4px 2px;min-height:22mm;display:flex;align-items:flex-end;justify-content:center;font-weight:700;font-size:9.5px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.l5-stamp{padding:2px 4px;display:flex;flex-direction:column;justify-content:space-between;gap:2px;text-align:center;color:#000;min-width:0}
+.l5-for{font-size:9.5px;font-weight:700;overflow-wrap:anywhere}
+.l5-ds{border:1.5px solid #000;border-radius:2px;outline:1.3px solid #000;outline-offset:-3px;padding:2px 3px;font:italic 800 12px/1.15 Georgia,serif;letter-spacing:.3px;margin:1px 0;overflow-wrap:anywhere}
+.l5-auth{font-size:9.5px;font-weight:700}.l5-at{font-size:8.5px}
+.l5-pay{font-size:8.5px;font-weight:700;line-height:1.3;border-top:1.3px solid #000;padding-top:1px;text-align:left}
+/* Billty prints on its own A5 landscape page (named page "lr"); other documents keep the A4 @page above. */
+@page lr{size:A4 portrait;margin:0}
+@media print{
+.bill.l5{page:lr;width:210mm!important;height:148mm!important;min-height:0!important;max-height:148mm!important;padding:3mm 4mm!important;margin:0!important;overflow:hidden;break-inside:avoid;page-break-after:avoid}
+}
+/* A4 portrait, two identical A5-landscape billties stacked in normal flow (no absolute positioning, no zoom: both behave differently in Safari).
+   Each is scaled to 93% with transform inside a fixed-height box: 4mm + 137.6mm + 12mm gap + 137.6mm = 291.2mm of 297mm. */
+@media print{
+ .print-only.l5-pair{page:lr;display:block!important;width:210mm;height:295mm;margin:0;padding:4mm 0 0;box-sizing:border-box;overflow:hidden;break-inside:avoid;page-break-after:avoid}
+ .l5-pair>.l5-half{display:block;width:210mm;height:137.6mm;overflow:hidden;break-inside:avoid}
+ .l5-pair>.l5-half>.bill-wrap{display:block;width:210mm;height:148mm;padding:0!important;margin:0;transform:scale(.93);transform-origin:top center}
+ .l5-pair>.l5-cut{display:block;width:196mm;margin:0 7mm;height:12mm;position:relative}
+ .l5-pair>.l5-cut::after{content:"";position:absolute;left:0;right:0;top:50%;border-top:.5px dashed #777}
+}
+.l5-pair:not(.print-only){display:flex;flex-direction:column;align-items:center;width:210mm}
+.l5-pair:not(.print-only)>.l5-cut{height:12mm;width:100%;position:relative}
+.l5-pair:not(.print-only)>.l5-cut::after{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px dashed #777}

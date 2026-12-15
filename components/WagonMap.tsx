@@ -7,7 +7,7 @@ type W = { id: number; sl_no: number; wagon_no: string; wagon_type: string; prod
 
 // Wagon → labourer allotment. "Auto-allot" splits wagons (in sl. order) equally among the ticked labourers; each wagon can then be changed.
 export default function WagonMap({ rackId, wagons, labourers }: { rackId: number; wagons: W[]; labourers: string[] }) {
-  const r = useRouter(); const [rows, setRows] = useState(wagons); const [saved, setSaved] = useState(true); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<{ t: string; err?: boolean } | null>(null);
+  const r = useRouter(); const [rows, setRows] = useState(wagons); const [saved, setSaved] = useState(true); const [busy, setBusy] = useState(false);
   const used = [...new Set(wagons.map(w => w.labourer).filter(Boolean))] as string[];
   const [pick, setPick] = useState<string[]>(used.length ? used : labourers.slice(0, Math.min(7, labourers.length)));
   const per = pick.length ? Math.floor(rows.length / pick.length) : 0, rem = pick.length ? rows.length % pick.length : 0;
@@ -16,11 +16,12 @@ export default function WagonMap({ rackId, wagons, labourers }: { rackId: number
   const un = rows.filter(w => !w.labourer).length;
   // Save the table as shown (by wagon id). The screen updates first, then it is saved.
   const apply = async (list: W[]) => {
-    setBusy(true); setMsg(null);
-    const x = await fetch(`/api/racks/${rackId}/wagons`, { method: 'PUT', body: JSON.stringify({ rows: list.map(w => ({ id: w.id, labourer: w.labourer })) }) });
+    setBusy(true);
+    // x-quiet: this component shows its own popup (global Toaster stays silent for this call)
+    const x = await fetch(`/api/racks/${rackId}/wagons`, { method: 'PUT', headers: { 'x-quiet': '1' }, body: JSON.stringify({ rows: list.map(w => ({ id: w.id, labourer: w.labourer })) }) }).catch(() => null);
     setBusy(false);
-    if (!x.ok) return setMsg({ t: 'Save failed — try again', err: true });
-    setSaved(true); setMsg({ t: 'Saved ✓' }); r.refresh();
+    if (!x?.ok) return (window as any).appToast?.('Error saving, please try again', true);
+    setSaved(true); (window as any).appToast?.('Saved changes', false); r.refresh();
   };
   const auto = () => { const a = allot(rows, pick.map((_, i) => i)); const next = rows.map((w, i) => ({ ...w, labourer: a[i] == null ? null : pick[a[i]!] })); setRows(next); apply(next); };
   if (!rows.length) return <div className="card mute">No wagons yet. Upload the RR Excel in + New Rack.</div>;
@@ -32,7 +33,6 @@ export default function WagonMap({ rackId, wagons, labourers }: { rackId: number
       <div className="row" style={{ marginTop: 10 }}>
         <button className="btn" disabled={!pick.length || busy} onClick={auto}>{busy ? 'Saving…' : `Auto-allot ${rows.length} wagons`}</button>
         <button className="btn ghost" disabled={saved || busy} onClick={() => apply(rows)}>Save changes</button>
-        {msg && <span className={msg.err ? 'bad' : 'ok'}>{msg.t}</span>}
         {un > 0 && <span className="bad">{un} wagon{un > 1 ? 's' : ''} not allotted</span>}
       </div>
     </div>

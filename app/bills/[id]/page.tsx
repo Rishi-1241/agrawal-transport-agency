@@ -21,7 +21,7 @@ export default async function Bill({ params, searchParams }: { params: Promise<{
     [id, co, pre.billTo, pre.billGstin || null, pre.shipTo || null, pre.shipGstin || null, CONTRACTOR.gstin, cfg.billHeader.gstin || null]);
   const m = { ...pre, billNo: `${code}-${String(b.id).padStart(5, '0')}` };
   return <>
-    <div className="no-print"><Link href="/bills">← Back to Bill Generation</Link> · <Link href={`/entry/${id}`}>Edit entry</Link></div>
+    <div className="no-print"><Link href="/bills">← Back to Bill Generation</Link> · <Link href={`/entry/${id}`}>Edit truck chit</Link></div>
     <PrintButton />
     <AutoPrint on={sp.print === '1'} />
     <BillSheet m={m} />

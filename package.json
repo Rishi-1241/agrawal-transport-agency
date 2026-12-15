@@ -13,6 +13,8 @@
     "db:migrate": "node --env-file=.env.local scripts/migrate.mjs",
     "db:reset": "node --env-file=.env.local scripts/migrate.mjs --reset",
     "import": "tsx --env-file=.env.local scripts/import.mts",
+    "import:hindi": "tsx --env-file=.env.local scripts/import-hindi-abbreviations.mts",
+    "import:destination-hindi": "tsx --env-file=.env.local scripts/import-destination-hindi.mts",
     "seed:user": "tsx --env-file=.env.local scripts/seed-user.mts"
   },
   "dependencies": {

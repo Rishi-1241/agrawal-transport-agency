@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import Toaster from '@/components/Toaster';
 import CompanySwitch from '@/components/CompanySwitch';
 import LogoutButton from '@/components/LogoutButton';
-import { currentCompany } from '@/lib/queries';
+import { currentCompanyCode } from '@/lib/queries';
 import { currentUser } from '@/lib/auth';
 
 export const metadata: Metadata = { title: 'Agrawal Transport Agency' };
@@ -14,7 +14,7 @@ const NAV = [['/', 'Dashboard'], ['/racks', 'Rack Management'], ['/entry', 'Rake
 export default async function Root({ children }: { children: React.ReactNode }) {
   const user = await currentUser();
   if (!user) return <html lang="en"><body>{children}</body></html>; // login page: no menu
-  const { code } = await currentCompany();
+  const code = await currentCompanyCode();
   return (
     <html lang="en"><body>
       <div className="shell">

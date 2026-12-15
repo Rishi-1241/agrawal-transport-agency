@@ -21,8 +21,19 @@ export type CompanyConfig = {
  fields: FieldDef[]; // entry form (in order)
  columns: string[]; // records table
  bill: BillRow[]; // bill detail rows (empty ones are hidden). Labour is stored but never printed.
+ builtyCols: BuiltyCol[]; // product table on the billty (LR): column order, heading, width %, number format
  rules: Rule[];
 };
+// One column of the billty product table. `key` must be a BuiltyModel field; `w` is the width in % (all columns should total 100).
+export type BuiltyCol = { key: 'doNo' | 'productName' | 'hsn' | 'bags' | 'qtyMt' | 'advance'; label: string; w: number; fmt?: 'int' | 'mt' | 'money' };
+export const BUILTY_PRODUCT_COLS: BuiltyCol[] = [
+ { key: 'doNo', label: 'डी.ओ. नं.', w: 15 },
+ { key: 'productName', label: 'प्रोडक्ट का नाम', w: 31 },
+ { key: 'hsn', label: 'HSN Code', w: 15 },
+ { key: 'bags', label: 'बोरी', w: 10, fmt: 'int' },
+ { key: 'qtyMt', label: 'कुल वजन (मी.टन)', w: 15, fmt: 'mt' },
+ { key: 'advance', label: 'Advance (₹)', w: 14, fmt: 'money' },
+];
 
 // ONE vocabulary for every screen (form, records, reports, bills, export). Same meaning → same word.
 export const TERMS = {
@@ -97,6 +108,7 @@ export const COMPANIES: Record<string, CompanyConfig> = {
  ],
  columns: ['lr_no', 'chit_no', 'dispatch_date', 'sale_type', 'truck', 'product', 'party', 'dmo', 'bags', 'qty_mt', 'advance', 'unloading', 'balance', 'invoice_no'],
  bill: [...billTop, { key: 'advance', label: TERMS.advance, money: true }],
+ builtyCols: BUILTY_PRODUCT_COLS,
  rules: [bagsToMt(45)], // Qty (MT) is computed from bags only; it is not editable
  },
  KHPL: {
@@ -113,6 +125,7 @@ export const COMPANIES: Record<string, CompanyConfig> = {
  { key: 'distance', label: TERMS.distance }, { key: 'rate', label: TERMS.rate, money: true }, { key: 'freight', label: TERMS.freight, money: true },
  { key: 'contract_rate', label: TERMS.contract_rate, money: true }, { key: 'freight_amt', label: TERMS.freight_amt, money: true }, { key: 'amount', label: TERMS.amount, money: true },
  { key: 'advance', label: TERMS.advance, money: true }, { key: 'unloading', label: TERMS.unloading, money: true }, { key: 'balance', label: TERMS.balance, money: true }],
+ builtyCols: BUILTY_PRODUCT_COLS,
  // bags = 20 x MT (50 kg bags). Freight = distance x rate x MT. Amount = contract rate x MT + freight.
  rules: [
  bagsToMt(50),

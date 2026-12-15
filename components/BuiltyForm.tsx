@@ -55,7 +55,7 @@ export default function BuiltyForm({ m, onChange, printable = false, actions }: 
  return <>
  {pv ? <div className="no-print">
  <div className="row" style={{ marginBottom: 8 }}><button type="button" className="btn ghost" onClick={() => setPv(false)}>← Back to edit</button><span className="mute">Preview of the printable billty</span></div>
- <div style={{ zoom: 0.72 }}><BuiltySheet m={m} /></div>
+ <div style={{ zoom: 0.72 }}><div className="l5-pair"><div className="l5-half"><BuiltySheet m={m} /></div><div className="l5-cut" /><div className="l5-half"><BuiltySheet m={m} copy="पावती की प्रति" /></div></div></div>
  </div> : <div className="card no-print">
  <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(220px,1fr))', gap: '12px 16px' }}>
  {ro('Billty (LR) No.', m.builtyNo === 'PREVIEW' ? 'Assigned on save' : m.builtyNo)}
@@ -80,6 +80,6 @@ export default function BuiltyForm({ m, onChange, printable = false, actions }: 
  </div>; })}
  <div className="row" style={{ marginTop: 12 }}><button type="button" className="btn ghost" onClick={() => setPv(true)}>Preview billty</button>{actions}</div>
  </div>}
- {printable && <div className="print-only"><BuiltySheet m={m} /></div>}
+ {printable && <div className="print-only l5-pair"><style>{`@media print{@page{size:A4 portrait;margin:0}}`}</style><div className="l5-half"><BuiltySheet m={m} /></div><div className="l5-cut" /><div className="l5-half"><BuiltySheet m={m} copy="पावती की प्रति" /></div></div>}
  </>;
 }

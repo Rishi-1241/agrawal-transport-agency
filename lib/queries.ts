@@ -4,11 +4,27 @@ import { COMPANY_LIST, cfgOf } from './config';
 import { cleanTruck } from './normalize';
 import type { Section } from './section';
 
+// Company code from the cookie only (no DB). Used by the layout so the shell renders without a database round-trip.
+export async function currentCompanyCode() {
+  return cfgOf((await cookies()).get('co')?.value ?? COMPANY_LIST[0].code).code;
+}
+
+// A company's id never changes, so it is looked up once per process and reused (saves one DB round-trip per request).
+const companyIds = new Map<string, Promise<number>>();
+function companyId(code: string) {
+  let p = companyIds.get(code);
+  if (!p) {
+    p = q<{ id: number }>('select id from companies where code=$1', [code]).then(r => r[0].id);
+    p.catch(() => companyIds.delete(code)); // retry on the next request if the lookup failed
+    companyIds.set(code, p);
+  }
+  return p;
+}
+
 export async function currentCompany() {
   const code = (await cookies()).get('co')?.value ?? COMPANY_LIST[0].code;
   const cfg = cfgOf(code);
-  const [c] = await q<{ id: number; code: string }>('select id,code from companies where code=$1', [cfg.code]);
-  return { id: c.id, code: c.code, cfg };
+  return { id: await companyId(cfg.code), code: cfg.code, cfg };
 }
 
 // Unloading ₹/bag: entry override → party (society ₹4) → DMO → company default (Master Data → Settings).

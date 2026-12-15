@@ -2,8 +2,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Combo from './Combo';
-import BuiltySheet from './BuiltySheet';
-import type { BuiltyModel } from '@/lib/builty';
 import { cfgOf, DEFAULT_FROM, SALE_LABEL, PARTY_LABEL, PG_DEFAULT_PARTY, MAX_BAGS, retiredProduct, type FieldDef } from '@/lib/config';
 import { applyRules } from '@/lib/calc';
 import { cleanKind, cleanName, normKey, num, toISODate } from '@/lib/normalize';
@@ -50,11 +48,9 @@ export default function DispatchForm({ code, racks, initial, section = 'RACK' }:
   // a labourer's wagon dropdown lists only the wagons allotted to that labourer in Wagon allotment
   // rake with wagon allotment done → only that labourer's wagons; allotment not done → every wagon of the rake
   const wagonsFor = (name: string) => { if (!wagons.some(w => w.is_allotted)) return wagons.map(w => w.wagon_no); const k = normKey(name); return wagons.filter(w => w.labourer && normKey(w.labourer) === k).map(w => w.wagon_no); };
-  const [lr, setLr] = useState({ advance: initial?.advance ?? '', doNo: initial?.do_no ?? '' }); // LR-only fields, saved with the billty
   const [combos, setCombos] = useState<Combos>([]);
   const [msg, setMsg] = useState<{ t: string; err?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
- const [pv, setPv] = useState<BuiltyModel | null>(null); // billty preview built from the (unsaved) form
   const inFlight = useRef(false); // set synchronously on submit, so a double click cannot send two saves
   const first = useRef<HTMLDivElement>(null);
   useEffect(() => { fetch('/api/masters').then(r => r.json()).then(setMasters); }, []);
@@ -187,17 +183,7 @@ export default function DispatchForm({ code, racks, initial, section = 'RACK' }:
   const wagonOver = (x: LabRow, i: number) => { const l = x.wagon ? wagonLeft(x.wagon, i) : null; return l != null && (num(x.bags) ?? 0) > l; };
   const quick = (masters.labourer ?? []).filter(n => !lab.some(x => x.name === n)).slice(0, 8);
 
-  async function preview() {
- const dIso = toISODate(vals.dispatch_date);
- if (!godown && chitMissing) return setMsg({ t: 'Please enter Truck Chit No.', err: true });
- if (!dIso || !validISO(dIso)) return setMsg({ t: 'Enter a valid date as dd/mm/yyyy', err: true });
- setBusy(true);
- const r = await fetch('/api/builty-preview', { method: 'POST', body: JSON.stringify({ section, rack_id: godown ? null : rackId, dispatch_id: initial?.id, values: vals }) });
- setBusy(false);
- if (!r.ok) return setMsg({ t: 'Preview failed', err: true });
- setPv((await r.json()).builty);
- }
- async function save(e: React.SyntheticEvent, print = false) {
+ async function save(e: React.SyntheticEvent, genLr = false) {
     e.preventDefault(); if (busy || inFlight.current) return; // a second click while saving is ignored (flag set once the checks pass)
     if (chitMissing) return setMsg({ t: 'Please enter Truck Chit No.', err: true });
     const dIso = toISODate(vals.dispatch_date);
@@ -207,15 +193,24 @@ export default function DispatchForm({ code, racks, initial, section = 'RACK' }:
     setBusy(true);
 
     const body = { section, rack_id: godown ? null : rackId, dispatch_date: vals.dispatch_date, values: vals, labour: Object.values(lab.reduce<Record<string, { name: string; bags: number; wagon_no: string | null }>>((m, x) => { const n = cleanName(x.name); if (n && num(x.bags)) m[n] = { name: n, bags: (m[n]?.bags ?? 0) + num(x.bags)!, wagon_no: x.wagon.trim() || m[n]?.wagon_no || null }; return m; }, {})) };
-    const r = await fetch(initial?.id ? `/api/dispatches/${initial.id}` : '/api/dispatches', { method: initial?.id ? 'PUT' : 'POST', body: JSON.stringify(body) });
-    // stay busy (buttons locked, "Opening billty…") until the billty page has loaded, so the form is not shown idle in between
-    if (!r.ok) { setBusy(false); inFlight.current = false; return setMsg({ t: (await r.json()).error ?? 'Save failed', err: true }); }
+    // x-quiet: this form shows its own single popup below (global Toaster stays silent for this call)
+    const r = await fetch(initial?.id ? `/api/dispatches/${initial.id}` : '/api/dispatches', { method: initial?.id ? 'PUT' : 'POST', headers: { 'x-quiet': '1' }, body: JSON.stringify(body) });
+    const toast = (window as any).appToast as ((t: string, err: boolean) => void) | undefined;
+    if (!r.ok) { setBusy(false); inFlight.current = false; return toast?.('Error saving, please try again', true); }
     const saved = await r.json();
-    // Save / Update always creates (or refreshes) the billty from this form, with its LR-only fields
-    const br = await fetch('/api/builties', { method: 'POST', body: JSON.stringify({ dispatch_id: saved.id, fields: { advance: lr.advance === '' ? null : lr.advance, doNo: lr.doNo }, changed: [] }) });
-    if (!br.ok) { setBusy(false); inFlight.current = false; return setMsg({ t: (await br.json().catch(() => ({}))).error ?? 'Billty save failed (entry was saved)', err: true }); }
-    setMsg({ t: print ? 'Saved ✓ opening print…' : 'Saved ✓ opening billty…' });
-    return router.push(`/builties/${saved.id}${print ? '?print=1' : ''}`); // billty is created: open it (view / print)
+    if (godown) { // P/G Godown has no truck chit: saving creates the billty directly
+      const br = await fetch('/api/builties', { method: 'POST', headers: { 'x-quiet': '1' }, body: JSON.stringify({ dispatch_id: saved.id, fields: {}, changed: [] }) });
+      if (!br.ok) { setBusy(false); inFlight.current = false; return toast?.('Error saving, please try again', true); }
+      toast?.('Billty saved', false);
+      return router.push(`/builties/${saved.id}`);
+    }
+    toast?.(initial?.id ? 'Truck chit updated' : 'Truck chit saved', false);
+    if (genLr) return router.push(`/builties/${saved.id}`); // opens the separate Billty (LR) form for this chit
+    setBusy(false); inFlight.current = false;
+    if (initial?.id) return router.push('/records');
+    rateAuto.current = true; setVals({ dispatch_date: vals.dispatch_date, product: vals.product, from_place: vals.from_place, sale_type: '', consignor: vals.consignor || cfg.billHeader.title }); setLab([]); setCombos([]); loaded.current = {};
+    fetch('/api/masters', { cache: 'no-store' }).then(r => r.json()).then(setMasters);
+    chitRef.current?.focus();
   }
   const labourUi = (<div className="frow">
       <h4 className="fsec-t">Labour <span className={!labTotal || labTotal === bags ? 'mute' : 'bad'} style={{ fontWeight: 400, fontSize: 12 }}>
@@ -235,14 +230,7 @@ export default function DispatchForm({ code, racks, initial, section = 'RACK' }:
       </div>
       </div>);
   if (!godown && !racks.length) return <div className="card">Create a rack first (Rack Management), then add entries to it.</div>;
-  if (pv) return <>
-    <div className="no-print"><div className="row" style={{ marginBottom: 8, alignItems: 'center' }}>
-      <button type="button" className="btn ghost" onClick={() => setPv(null)}>← Back to edit</button>
-      <button type="button" className="btn" disabled={busy} onClick={e => save(e, true)}>{busy ? 'Saving…' : 'Save & Print'}</button>
-      <span className="mute">Preview of the billty. The billty number is assigned on save.</span>{msg && <span className="bad">{msg.t}</span>}</div>
-      <div style={{ zoom: 0.72 }}><BuiltySheet m={pv} /></div></div>
-    <div className="print-only"><BuiltySheet m={pv} /></div></>;
-  return (
+return (
     <form onSubmit={save}className="card" onKeyDown={e => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') e.preventDefault(); }} /* Enter in a field must not save; only the Save button does */>
       {!godown && <section className="frow"><div className="grid"><div> <label>{cfg.fields.find(f => f.key === 'chit_no')?.label ?? 'Truck Chit No.'} <span className="bad">*</span></label>
         <input ref={chitRef} type="text" value={vals.chit_no ?? ''} onChange={e => set('chit_no', e.target.value)} placeholder="Enter truck chit no."
@@ -286,15 +274,10 @@ export default function DispatchForm({ code, racks, initial, section = 'RACK' }:
           </div>
         ))}</div></section>; })}
       </div>
- <section className="frow"><h4 className="fsec-t">Billty (LR) <span className="mute" style={{ fontWeight: 400, fontSize: 12 }}>optional</span></h4><div className="grid">
- <div><label>Advance (₹)</label><input type="number" min="0" value={lr.advance} onChange={e => setLr(x => ({ ...x, advance: e.target.value }))} /></div>
- <div><label>DO Number</label><input type="text" value={lr.doNo} onChange={e => setLr(x => ({ ...x, doNo: e.target.value }))} placeholder="optional" /></div>
- </div></section>
 </fieldset>
 <div style={{ marginTop: 16 }} className="row">
-        <button type="submit" className="btn" disabled={busy || chitMissing}>{initial?.id ? 'Update' : 'Save'}</button>
-        <button type="button" className="btn ghost" disabled={busy || chitMissing} onClick={preview}>Preview Billty</button>
- <button type="button" className="btn ghost" disabled={busy || chitMissing} onClick={e => save(e, true)}>Print</button>
+        <button type="submit" className="btn" disabled={busy || chitMissing}>{godown ? (initial?.id ? 'Update' : 'Save') : (initial?.id ? 'Update Truck Chit' : 'Save Truck Chit')}</button>
+        {!godown && <button type="button" className="btn ghost" disabled={busy || chitMissing} onClick={e => save(e, true)}>{initial?.id ? 'Update Truck Chit & Generate Billty' : 'Save Truck Chit & Generate Billty'}</button>}
         {initial?.id && <button type="button" className="btn ghost" onClick={() => router.back()}>Cancel</button>}
       </div>
       {msg && <div className={'toast' + (msg.err ? ' err' : '')}>{msg.t}</div>}

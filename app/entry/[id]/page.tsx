@@ -15,6 +15,6 @@ export default async function EditEntry({ params }: { params: Promise<{ id: stri
   values.lr_no = d.lr_no; values.invoice_no = d.invoice_no ?? '';
   const all = await companyRacks(co); const prods = await rackProducts(all.map(r => r.id));
  const racks = all.map(r => ({ id: r.id, label: rackLabel(r), products: prods[r.id] ?? [], rr_no: r.rr_no ?? '' }));
-  return <><h2>Add Billty Entry</h2>
+  return <><h2>Edit Entry</h2>
     <DispatchForm code={code} racks={godown ? [] : racks} section={godown ? 'GODOWN' : 'RACK'} initial={{ id: d.id, rack_id: d.rack_id, has_builty: !!b, advance: b?.advance != null ? String(+b.advance) : d.advance != null ? String(+d.advance) : '', do_no: b?.do_no ?? '', values, labour: Object.fromEntries(lab.map(l => [l.name, { bags: String(l.bags), wagon: l.wagon_no ?? '' }])) }} /></>;
 }
